@@ -10,7 +10,7 @@ Intégration Archipelago pour **Kingdom Two Crowns**.
 - Archipelago **0.6.8** (version minimale requise par cet APWorld)
 - Plugin du mod **0.4.0**
 - APWorld **0.4.0**
-- BepInEx **6.0.0-be.794 avec le correctif Kingdom Two Crowns**, Unity IL2CPP, Windows x64
+- BepInEx **6.0.0-be.793 avec le correctif Kingdom Two Crowns**, Unity IL2CPP, Windows x64
 
 Le plugin a été compilé avec les fichiers du jeu 2.5.4. Il n’a pas encore été testé en partie.
 
@@ -31,7 +31,7 @@ Consulte les [notes de version](RELEASE_NOTES-EN-FR.md).
 
 ## Installer BepInEx
 
-Utilise [BepInEx 6.0.0-be.794 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/releases/tag/bepinex-be.794-ktc.1), une version communautaire de l’auteur du mod Royal Regalia. Ce n’est pas une version officielle de BepInEx.
+Utilise [BepInEx 6.0.0-be.793 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/releases/tag/bepinex-be.793-ktc.1), une version communautaire de l’auteur du mod Royal Regalia. Ce n’est pas une version officielle de BepInEx.
 
 1. Ferme le jeu. Si un ancien BepInEx est installé, supprime `BepInEx/core` et `BepInEx/interop` du dossier du jeu.
 2. Décompresse le zip dans le dossier contenant `KingdomTwoCrowns.exe`, en remplaçant les fichiers existants.
