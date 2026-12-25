@@ -67,7 +67,7 @@ Received coins and gems go into your bag once per seed and slot. To replay a see
 
 ## DeathLink
 
-Choose one mode in the YAML: **Disabled**, **DeathLink** (drop all carried coins when a linked player dies), **DeathLink Hard** (lose the crown), or **DeathLink Extreme** (take fatal damage). When DeathLink is enabled, an actual local monarch death is also sent to Archipelago. The connection panel does not override the YAML selection.
+Choose one mode in the YAML: **Disabled**, **DeathLink** (drop all carried coins when a linked player dies), **DeathLink Hard** (your crown is knocked off, but you can pick it up again), or **DeathLink Extreme** (you lose the crown for good and the reign ends). When DeathLink is enabled, losing your crown for good is also sent to Archipelago, unless a received DeathLink caused it. A DeathLink received while the game is paused applies when you resume. The connection panel does not override the YAML selection.
 
 BepInEx generates the game's IL2CPP interop files on first launch. Do not copy `interop`, logs, cache, or personal config files from another installation.
 

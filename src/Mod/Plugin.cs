@@ -46,8 +46,9 @@ public class Plugin : BasePlugin
     public static ConfigEntry<string> ConfigPassword;
     public static ConfigEntry<KeyCode> ConfigCountsKey;
     internal static int DeathLinkMode;
-    internal static bool ApplyingIncomingDeathLink;
-    private static bool LocalDeathReported;
+    // A crown lost this soon after a received DeathLink came from it, so it is not sent on to the other games.
+    private const float DeathLinkEchoSeconds = 30f;
+    private static float lastDeathLinkAt = float.NegativeInfinity;
 
     internal static readonly string[] MilestoneFamilies =
     {
@@ -159,70 +160,52 @@ public class Plugin : BasePlugin
         }
     }
 
-    internal static void ApplyIncomingDeathLink(DeathLink deathLink)
+    /// <summary>Returns false while no game is being played, so the DeathLink waits.</summary>
+    internal static bool ApplyIncomingDeathLink(DeathLink deathLink)
     {
-        if (DeathLinkMode <= 0) return;
+        if (DeathLinkMode <= 0) return true;
 
-        try
+        var managers = Managers.Inst;
+        if (managers?.game == null || managers.kingdom == null || !NetworkBigBoss.HasWorldAuth
+            || managers.game.state != Game.State.Playing || managers.game.blockStateProgression
+            || APCampaign.IsWrongCampaignLoaded()) return false;
+
+        lastDeathLinkAt = Time.unscaledTime;
+        switch (DeathLinkMode)
         {
-            var playerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-            if (playerType == null)
-            {
-                Log.LogWarning("[AP] Received DeathLink, but the game Player type is unavailable.");
-                return;
-            }
-
-            var players = UnityEngine.Object.FindObjectsOfType(playerType, true);
-            if (players == null || players.Length == 0)
-            {
-                Log.LogWarning("[AP] Received DeathLink, but no player is currently active.");
-                return;
-            }
-
-            ApplyingIncomingDeathLink = true;
-            foreach (var obj in players)
-            {
-                var player = Il2CppObjectPool.Get<Player>(obj.Pointer);
-                switch (DeathLinkMode)
+            case 1: // Standard: drop the coin purse.
+            case 2: // Hard: knock the crown off. It can still be picked up again.
+                foreach (var player in new[] { managers.kingdom.playerOne, managers.kingdom.playerTwo })
                 {
-                    case 1: // Standard: drop the coin purse.
-                        if (player.wallet != null)
-                        {
-                            int coinsToDrop = player.wallet.Coins;
-                            for (int i = 0; i < coinsToDrop && player.wallet.Coins > 0; i++)
-                                player.TryDropCurrency(CurrencyType.Coins);
-                        }
-                        break;
-                    case 2: // Hard: lose the crown.
-                        player.LoseCrownDebug();
-                        break;
-                    case 3: // Extreme: apply fatal game damage.
-                        if (player.damageable != null)
-                            player.damageable.ReceiveFatalDamage(player.gameObject, DamageSource.Fire);
-                        break;
+                    // The second monarch exists but is switched off in solo games.
+                    if (player == null || !player.isActiveAndEnabled) continue;
+                    if (DeathLinkMode == 2)
+                    {
+                        if (player.hasCrown) player.LoseCrownDebug();
+                        continue;
+                    }
+                    int coinsToDrop = player.wallet.Coins;
+                    for (int i = 0; i < coinsToDrop && player.wallet.Coins > 0; i++)
+                        player.TryDropCurrency(CurrencyType.Coins);
                 }
-            }
+                break;
+            case 3: // Extreme: the reign ends. Monarchs have no health, so damage alone cannot do this.
+                managers.game.Lose();
+                break;
+        }
 
-            Log.LogInfo($"[AP] DeathLink received from {deathLink?.Source ?? "another player"}; mode {DeathLinkMode} applied.");
-        }
-        catch (Exception ex)
-        {
-            Log.LogError($"[AP] Failed to apply incoming DeathLink: {ex}");
-        }
-        finally
-        {
-            ApplyingIncomingDeathLink = false;
-        }
+        string cause = string.IsNullOrWhiteSpace(deathLink.Cause) ? $"{deathLink.Source} died." : deathLink.Cause;
+        Log.LogInfo($"[AP] DeathLink received from {deathLink.Source}; mode {DeathLinkMode} applied.");
+        PluginUI.Logger?.AddLog($"DeathLink: {cause}");
+        return true;
     }
 
+    /// <summary>Losing the crown for good is the only way a monarch dies.</summary>
     internal static void ReportLocalDeath()
     {
-        if (!APconnected || DeathLinkMode <= 0 || ApplyingIncomingDeathLink || LocalDeathReported) return;
-        LocalDeathReported = true;
-        AP?.SendDeathLink("Kingdom Two Crowns: the monarch has died.");
+        if (DeathLinkMode <= 0 || Time.unscaledTime - lastDeathLinkAt < DeathLinkEchoSeconds) return;
+        AP?.SendDeathLink($"{ConfigSlot.Value} lost the crown in Kingdom Two Crowns.");
     }
-
-    internal static void ResetLocalDeathTracking() => LocalDeathReported = false;
 
     internal static bool IsCurrencyItem(long itemId) => itemId is 755300 or 755301 or 755303;
 
@@ -984,17 +967,6 @@ public class DogSpawnFreeDogPatch
     }
 }
 
-[HarmonyPatch(typeof(Damageable), "set_isDead")]
-public static class PlayerDeathPatch
-{
-    static void Postfix(Damageable __instance, bool value)
-    {
-        if (__instance.GetComponent<Player>() == null) return;
-        if (value) Plugin.ReportLocalDeath();
-        else Plugin.ResetLocalDeathTracking();
-    }
-}
-
 /// <summary>
 /// The game wipes carried gems when a reign ends, which could leave a needed purchase unaffordable. This takes
 /// the gems aside at that moment and returns them once the next reign has started.
@@ -1044,6 +1016,7 @@ public static class GemRefund
             if (owed.reign != __instance.reign) gems += owed.gems;
             Owed = (__instance.reign, gems);
             Plugin.Log.LogInfo($"[AP] Crown lost; {gems} gems will be returned in the next reign.");
+            Plugin.ReportLocalDeath();
         }
         catch (Exception ex)
         {

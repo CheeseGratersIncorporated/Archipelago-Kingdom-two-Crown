@@ -117,7 +117,7 @@ namespace APKingdom2Crown.Archipelago
             {
                 string source = Plugin.ConfigSlot?.Value ?? "Kingdom Two Crowns";
                 DeathLinkService.SendDeathLink(new DeathLink(source, cause));
-                Plugin.Log.LogInfo("[AP] Sent DeathLink after the monarch died.");
+                Plugin.Log.LogInfo("[AP] Sent DeathLink after the crown was lost.");
             }
             catch (Exception ex)
             {
@@ -200,8 +200,16 @@ namespace APKingdom2Crown.Archipelago
         public static void ProcessPendingDeathLinks()
         {
             if (PendingDeathLinks.IsEmpty || Plugin.AP?.Connected != true) return;
-            while (PendingDeathLinks.TryDequeue(out var deathLink))
-                Plugin.ApplyIncomingDeathLink(deathLink);
+            try
+            {
+                if (!PendingDeathLinks.TryPeek(out var deathLink) || !Plugin.ApplyIncomingDeathLink(deathLink)) return;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"[AP] Failed to apply incoming DeathLink: {ex}");
+            }
+            // Deaths that piled up while the game was paused or loading count as one.
+            PendingDeathLinks.Clear();
         }
 
         public void CompleteLocation(long locationId)

@@ -52,7 +52,7 @@ Utilise [BepInEx 6.0.0-be.793 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/
 
 ## DeathLink
 
-Choisis un mode dans le YAML : **Désactivé**, **DeathLink** (perdre toutes les pièces transportées quand un joueur lié meurt), **DeathLink Hard** (perdre la couronne) ou **DeathLink Extreme** (subir des dégâts mortels). Si DeathLink est activé, la mort réelle du monarque local est également signalée à Archipelago. Le panneau de connexion ne remplace pas le choix du YAML.
+Choisis un mode dans le YAML : **Désactivé**, **DeathLink** (perdre toutes les pièces transportées quand un joueur lié meurt), **DeathLink Hard** (la couronne tombe, mais tu peux la ramasser) ou **DeathLink Extreme** (tu perds la couronne pour de bon et le règne se termine). Si DeathLink est activé, perdre la couronne pour de bon est aussi signalé à Archipelago, sauf si un DeathLink reçu en est la cause. Un DeathLink reçu pendant la pause s’applique à la reprise. Le panneau de connexion ne remplace pas le choix du YAML.
 
 BepInEx crée les fichiers d’interop IL2CPP du jeu lors du premier lancement. Ne copie pas les dossiers `interop`, les journaux, le cache ou les fichiers de configuration personnels d’une autre installation.
 

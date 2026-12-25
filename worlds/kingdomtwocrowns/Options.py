@@ -123,7 +123,10 @@ class GoalPortalCount(Range):
     default = 23
 
 class DeathLinkMode(Choice):
-    """Choose what happens when another DeathLink player dies. Local deaths always send a DeathLink when enabled."""
+    """Choose what happens when another DeathLink player dies.
+    deathlink: you drop all your coins. deathlink_hard: your crown is knocked off, but you can pick it up again.
+    deathlink_extreme: you lose the crown for good and your reign ends.
+    When enabled, losing your crown for good is sent to the other players."""
     display_name = "DeathLink Mode"
     option_disabled = 0
     option_deathlink = 1

@@ -25,6 +25,7 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - People counts are shown on screen (F7 hides them).
 - People checks add up everyone on all your islands instead of using the best single island.
 - Resident checks no longer count inactive peasants.
+- DeathLink Extreme now ends the reign (it only played a hit sound), and losing your crown is now sent to the other players.
 - New checks for trees cut down (`tree_checks`, `max_trees_milestone`).
 - Treasury checks still work after loading a save, changing island or losing the crown. Before, the banked coins read as 0.
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
@@ -67,6 +68,7 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Le nombre de personnes s’affiche à l’écran (F7 pour le masquer).
 - Les checks de personnes additionnent toutes tes îles au lieu de prendre la meilleure île.
 - Les checks d’habitants ne comptent plus les paysans inactifs.
+- DeathLink Extreme termine maintenant le règne (il ne jouait qu’un son), et la perte de ta couronne est maintenant envoyée aux autres joueurs.
 - Nouveaux checks pour les arbres abattus (`tree_checks`, `max_trees_milestone`).
 - Les checks de trésorerie marchent encore après un chargement, un changement d’île ou la perte de la couronne. Avant, les pièces en banque étaient lues comme 0.
 - Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
