@@ -556,6 +556,7 @@ public static class APCheckTracker
             "");
         savedLocations = Plugin.Instance.Config.Bind("AP Check Progress", "CheckedLocations_" + safeKey, "");
         savedItemCount = Plugin.Instance.Config.Bind("AP Check Progress", "ReceivedItems_" + safeKey, 0);
+        GemRefund.Load(safeKey);
         string[] values = savedPeaks.Value.Split(',');
         for (int i = 0; i < islandPeaks.Length; i++)
             if (i < values.Length && int.TryParse(values[i], out int value))
@@ -875,6 +876,116 @@ public static class PlayerDeathPatch
         if (__instance.GetComponent<Player>() == null) return;
         if (value) Plugin.ReportLocalDeath();
         else Plugin.ResetLocalDeathTracking();
+    }
+}
+
+/// <summary>
+/// The game wipes carried gems when a reign ends, which could leave a needed purchase unaffordable. This takes
+/// the gems aside at that moment and returns them once the next reign has started.
+/// </summary>
+[HarmonyPatch(typeof(CampaignSaveData), nameof(CampaignSaveData.StartNewReign))]
+public static class GemRefund
+{
+    // "reign that ended,gems owed"
+    private static ConfigEntry<string> saved;
+    private static int checkCooldown;
+
+    public static void Load(string safeKey) =>
+        saved = Plugin.Instance.Config.Bind("AP Check Progress", "GemsOwed_" + safeKey, "");
+
+    private static (int reign, int gems) Owed
+    {
+        get
+        {
+            string[] parts = (saved?.Value ?? "").Split(',');
+            return parts.Length == 2 && int.TryParse(parts[0], out int reign) && int.TryParse(parts[1], out int gems)
+                ? (reign, gems)
+                : (0, 0);
+        }
+        set
+        {
+            saved.Value = value.gems > 0 ? $"{value.reign},{value.gems}" : "";
+            Plugin.Instance.Config.Save();
+        }
+    }
+
+    static void Prefix(CampaignSaveData __instance)
+    {
+        if (!Plugin.APconnected || saved == null) return;
+        try
+        {
+            if (!NetworkBigBoss.HasWorldAuth || ChallengeData.Current != null
+                || APCampaign.IsWrongCampaignLoaded()) return;
+
+            var kingdom = Managers.Inst.kingdom;
+            int gems = TakeFrom(kingdom.playerOne) + TakeFrom(kingdom.playerTwo) + TakeLooseGems();
+            // Gems the Greed ran off with would otherwise stay locked behind this island's cave.
+            gems += kingdom.NumStolenGems;
+            kingdom.NumStolenGems = 0;
+
+            var owed = Owed;
+            // The same reign ending twice means the game closed before saving the first loss, which undid it.
+            if (owed.reign != __instance.reign) gems += owed.gems;
+            Owed = (__instance.reign, gems);
+            Plugin.Log.LogInfo($"[AP] Crown lost; {gems} gems will be returned in the next reign.");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogError($"[AP] Could not set aside gems after losing the crown: {ex}");
+        }
+    }
+
+    private static int TakeFrom(Player player)
+    {
+        if (player == null || player.wallet == null) return 0;
+        int gems = player.wallet.Gems;
+        if (gems > 0) player.wallet.Gems = 0;
+        return gems;
+    }
+
+    /// <summary>Gems knocked out of the bag that are still on the ground or in the Greed's hands.</summary>
+    private static int TakeLooseGems()
+    {
+        int gems = 0;
+        foreach (var obj in UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<DroppableCurrency>()))
+        {
+            var currency = Il2CppObjectPool.Get<DroppableCurrency>(obj.Pointer);
+            if (currency.CurrencyType != CurrencyType.Gems || currency.IsFake()) continue;
+            gems++;
+            // Leave it out of the island's save, or it would be there again next reign.
+            currency.Persistent.DontPersistInstance();
+        }
+        return gems;
+    }
+
+    public static void GiveBack()
+    {
+        if (!Plugin.APconnected || checkCooldown-- > 0) return;
+        checkCooldown = 60;
+        var owed = Owed;
+        if (owed.gems <= 0) return;
+        try
+        {
+            var campaign = CampaignSaveData.current;
+            if (campaign == null || !NetworkBigBoss.HasWorldAuth || ChallengeData.Current != null
+                || APCampaign.IsWrongCampaignLoaded()) return;
+            // The game sets lastPlayedReign right after it has emptied the bag for the new reign.
+            if (campaign.reign <= owed.reign || campaign.CurrentIsland?.lastPlayedReign != campaign.reign) return;
+
+            var managers = Managers.Inst;
+            var wallet = managers?.kingdom?.playerOne?.wallet;
+            if (wallet == null || managers.game.state != Game.State.Playing) return;
+
+            wallet.AddCurrency(CurrencyType.Gems, owed.gems);
+            Owed = (0, 0);
+            string message = $"Returned {owed.gems} gems you had when you lost the crown.";
+            Plugin.Log.LogInfo($"[AP] {message}");
+            PluginUI.Logger?.AddLog(message);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogError($"[AP] Could not return gems: {ex.Message}");
+        }
     }
 }
 
@@ -1732,6 +1843,7 @@ public class KeyHandler : MonoBehaviour
             return;
         }
         WarnAboutWrongCampaign();
+        GemRefund.GiveBack();
         if(Plugin.APconnected != PluginUI.UILogCanvas.gameObject.active)PluginUI.UILogCanvas.gameObject.SetActive(Plugin.APconnected);
     }
 

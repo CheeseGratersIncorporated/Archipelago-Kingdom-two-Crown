@@ -17,6 +17,7 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Chest checks are sent in solo games. In 0.3.7 they used a call the game only makes for online co-op guests.
 - Stone and Iron Technology now control what can be built. In 0.3.7 the host's game ignored them.
 - Statues and mounts can be bought with gems before their "Use" item arrives. The item is still needed to use them.
+- Gems you were carrying when you lost the crown are returned in the next reign.
 - Coins and gems are no longer given again after reconnecting.
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
 
@@ -50,6 +51,7 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
 - Nouvelles limites pour les paliers d’habitants et de trésorerie.
+- Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant.
 - Les pièces et les gemmes ne sont plus redonnées après une reconnexion.
 - Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
 - Nouveaux checks de Norse Lands pour le nombre de personnes portant un bouclier (`shield_checks`).

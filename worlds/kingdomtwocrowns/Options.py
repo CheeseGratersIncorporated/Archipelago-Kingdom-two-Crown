@@ -127,7 +127,8 @@ class GoldPouchCount(Range):
 
 class ExtraGemPackCount(Range):
     """Gem Packs (3 gems each) in the item pool on top of the 3 that are always there.
-    The first 3 cover every purchase as long as no gems are lost. Losing the crown also loses the gems you carry."""
+    The first 3 cover every purchase as long as no gems are lost.
+    The mod returns your gems after you lose the crown."""
     display_name = "Extra Gem Packs in Item Pool"
     range_start = 0
     range_end = 10
