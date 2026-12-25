@@ -72,7 +72,8 @@ class KTCRules:
         if family == "Farmers":
             return self.town_hall if threshold < 50 else self.stone_fort
         if threshold <= 20:
-            return free
+            # Shield shops come with the town hall.
+            return self.town_hall if family == "Shields" else free
         if threshold <= 50:
             return self.town_hall
         if threshold <= 95:

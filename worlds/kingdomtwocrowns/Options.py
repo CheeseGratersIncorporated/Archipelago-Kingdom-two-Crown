@@ -57,8 +57,14 @@ class TreasuryChecks(Toggle):
     display_name = "Castle Treasury Checks"
     default = 1
 
+class ShieldChecks(Toggle):
+    """Enable milestone checks for people carrying shields (builders and archers). Only Norse Lands has shields, so
+    the other campaigns never get these."""
+    display_name = "Shield Checks"
+    default = 1
+
 class MaxPeopleMilestone(Range):
-    """The largest number of residents, archers, workers, farmers or pikemen a check can ask for.
+    """The largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for.
     Checks above it are not created. Recruiting takes roughly a minute per person."""
     display_name = "Maximum People Milestone"
     range_start = 5
@@ -139,6 +145,7 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     pikeman_checks: PikemanChecks
     catapult_checks: CatapultChecks
     treasury_checks: TreasuryChecks
+    shield_checks: ShieldChecks
     max_people_milestone: MaxPeopleMilestone
     max_treasury_milestone: MaxTreasuryMilestone
     lighthouse_checks: LighthouseChecks

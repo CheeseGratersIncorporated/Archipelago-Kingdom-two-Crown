@@ -1,23 +1,23 @@
 # Kingdom Two Crowns — Archipelago
 
-This project continues the [original Archipelago mod by Catalyss](https://github.com/Catalyss/Archipelago-Kingdom2Crown), created for an earlier Kingdom Two Crowns version. This version has been updated for Kingdom Two Crowns 2.4.3 with the assistance of AI (ChatGPT/Codex). Everyone is welcome to reuse, fork, and adapt the project; please retain applicable third-party notices and follow the licenses of its dependencies.
+This project continues the [original Archipelago mod by Catalyss](https://github.com/Catalyss/Archipelago-Kingdom2Crown), created for an earlier Kingdom Two Crowns version. This version has been updated for Kingdom Two Crowns 2.5.4 with the assistance of AI (ChatGPT/Codex). Everyone is welcome to reuse, fork, and adapt the project; please retain applicable third-party notices and follow the licenses of its dependencies.
 
 Archipelago integration for **Kingdom Two Crowns**.
 
 ## Compatibility target
 
-- Kingdom Two Crowns **2.4.3**, Windows x64
+- Kingdom Two Crowns **2.5.4** (Unity 6000.3), Windows x64
 - Archipelago **0.6.8** (minimum version required by this APWorld)
 - Mod plugin **0.4.0**
 - APWorld **0.4.0**
 
 The plugin and the APWorld must both be 0.4.0. Games generated with an older APWorld need plugin 0.3.7.
 
-> **Not built yet:** the plugin DLL in this branch (`BepInEx/plugins/` and `K2CArchipelagoRandomizer.zip`) is still 0.3.7. Build 0.4.0 [from source](#build-from-source) before playing.
-- BepInEx **6.0.0-be.753**, Unity IL2CPP, Windows x64
+- BepInEx **6.0.0-be.794 with the Kingdom Two Crowns fix**, Unity IL2CPP, Windows x64
 
-The tested base is BepInEx **6.0.0-be.753**. In our test installation, the game did not start with only the official files from that build. `PatchAK2C.zip` therefore provides the `core` and `patchers` folders from the working modpack setup; copying them over the corresponding game folders allows the game to start in that setup. This is not a standalone BepInEx installation: install the official `.753` archive first.
+The plugin was compiled against the 2.5.4 game files. It has not been played through yet.
 
+BepInEx 6.0.0-be.753 cannot start mods on game version 2.5.4: it stops with `Unsupported metadata version found! We support 23-31, got 39`. `PatchAK2C.zip` has the same limit, so do not use it with this game version.
 
 ## Release notes
 
@@ -27,33 +27,33 @@ See [release notes](RELEASE_NOTES-EN-FR.md).
 
 - `BepInEx/plugins/ArchipelagoRandomizer/` — mod plugin and its required DLL dependencies.
 - `K2CArchipelagoRandomizer.zip` — the mod plugin DLL and its runtime dependencies.
-- `PatchAK2C.zip` — `core` and `patchers` files to copy into the game's `BepInEx` folder, replacing existing files.
+- `PatchAK2C.zip` — BepInEx files for game version 2.4.3 only. Not used with 2.5.4.
 - `kingdomtwocrowns.apworld` — packaged Archipelago world for local generation.
 - `worlds/kingdomtwocrowns/` — APWorld source.
 - `src/Mod/` — BepInEx plugin source.
 
 ## Install BepInEx
 
-Download the exact **Unity IL2CPP, Windows x64, build 753** archive:
+Use [BepInEx 6.0.0-be.794 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/releases/tag/bepinex-be.794-ktc.1), a community build by the author of the Royal Regalia mod. It is not an official BepInEx release.
 
-[`BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.753+0d275a4.zip`](https://builds.bepinex.dev/projects/bepinex_be/753/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.753%2B0d275a4.zip)
-
-Extract its contents into the game folder containing `KingdomTwoCrowns.exe`. The official [BepInEx IL2CPP installation guide](https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html) explains the base installation. The official archive provides the BepInEx base; `PatchAK2C.zip` in this repository supplies the `core` and `patchers` folders used by the tested setup.
+1. Close the game. If an older BepInEx is installed, delete `BepInEx/core` and `BepInEx/interop` from the game folder.
+2. Extract the zip into the game folder containing `KingdomTwoCrowns.exe`, replacing existing files.
+3. Start the game once and wait. The first start generates the files in `BepInEx/interop` and can take several minutes.
 
 ## Install the mod
 
-1. Extract BepInEx `.753` into the game folder containing `KingdomTwoCrowns.exe`.
-2. Close the game if it is running. Extract `PatchAK2C.zip` to a temporary folder, then copy its `core` and `patchers` folders into the game's `BepInEx` folder. Allow existing files to be replaced. The destinations are `BepInEx/core` and `BepInEx/patchers`; the zip does not contain the parent `BepInEx` folder.
-3. Copy this repository's `BepInEx/plugins/ArchipelagoRandomizer` folder into the game's `BepInEx/plugins` folder.
-4. To generate a local Archipelago game, install `kingdomtwocrowns.apworld` in the Archipelago Launcher with **Install APWorld**. You can also double-click the `.apworld` file. See the [Archipelago setup guide](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). The `.apworld` is needed by the generator; the mod DLLs are needed in the game.
-5. Launch the game, enter the server address and port, slot name, and optional password in the in-game connection panel, then load the generated seed. The DeathLink mode is selected in the generated YAML.
+1. Install BepInEx as described above.
+2. Copy this repository's `BepInEx/plugins/ArchipelagoRandomizer` folder into the game's `BepInEx/plugins` folder.
+3. To generate a local Archipelago game, install `kingdomtwocrowns.apworld` in the Archipelago Launcher with **Install APWorld**. You can also double-click the `.apworld` file. See the [Archipelago setup guide](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). The `.apworld` is needed by the generator; the mod DLLs are needed in the game.
+4. Launch the game, enter the server address and port, slot name, and optional password in the in-game connection panel, then load the generated seed. The DeathLink mode is selected in the generated YAML.
 
 ## Campaigns and options
 
-Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `dead_lands` or `norse_lands`. Only checks and items that exist in it are used, so start that same campaign in-game. The mod warns you if you load a different one, except that it cannot tell Europe and Shogun apart.
+Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `dead_lands` or `norse_lands`. Only checks and items that exist in it are used, so start that same campaign in-game. The mod warns you if you load a different one.
 
-- `max_people_milestone` (default 50) is the largest number of residents, archers, workers, farmers or pikemen a check can ask for. `max_treasury_milestone` does the same for banked coins.
+- `max_people_milestone` (default 50) is the largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for. `max_treasury_milestone` does the same for banked coins.
 - Every game contains 3 Gem Packs of 3 gems. They cover the island gems running short, whatever order you buy things in. `extra_gem_pack_count` (default 2) adds spares, because losing the crown also loses the gems you carry.
+- `shield_checks` (Norse Lands only) adds checks for the number of builders and archers carrying shields at once.
 - In Norse Lands, Stone Technology is basic wood, Iron Technology is advanced wood, and Hermit Bakery is the Brewery hermit.
 
 Received coins and gems are given once per seed and slot. To replay a seed from a new save, remove its `ReceivedItems_...` line from `BepInEx/config/APKingdom2Crown.cfg`.
@@ -66,7 +66,7 @@ BepInEx generates the game's IL2CPP interop files on first launch. Do not copy `
 
 ## Build from source
 
-Install the .NET 6 SDK, BepInEx 6.0.0-be.753, and run the game once so BepInEx generates `BepInEx/interop`. Then build:
+Install the .NET 6 SDK, BepInEx as described above, and run the game once so BepInEx generates `BepInEx/interop`. Then build:
 
 ```powershell
 dotnet build src/Mod/APKingdom2Crown.csproj -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns"
@@ -80,7 +80,7 @@ After launching, check `BepInEx/LogOutput.log`. When reporting a problem, includ
 
 ## Third-party components
 
-BepInEx is a separate project distributed under LGPL-2.1. `PatchAK2C.zip` redistributes BepInEx `core` files and a configuration-manager patcher from the tested modpack setup; install the official `.753` base first. Included dependency DLLs retain their respective upstream terms; see [THIRD_PARTY.md](THIRD_PARTY.md).
+BepInEx is a separate project distributed under LGPL-2.1. `PatchAK2C.zip` redistributes BepInEx `core` files and a configuration-manager patcher from the tested modpack setup; install BepInEx as described above first. Included dependency DLLs retain their respective upstream terms; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 
 

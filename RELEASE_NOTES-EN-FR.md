@@ -12,6 +12,10 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Knight checks above 7 require the Warrior hermit.
 - Gem purchases are only in logic once received Gem Packs cover any buying order. Gem Packs always give 3 gems.
 - New limits for people and treasury milestones.
+- New Norse Lands checks for the number of people carrying shields (`shield_checks`).
+- Built for game version 2.5.4, which needs a newer BepInEx. See the README.
+- Chest checks are sent in solo games. In 0.3.7 they used a call the game only makes for online co-op guests.
+- Stone and Iron Technology now control what can be built. In 0.3.7 the host's game ignored them.
 - Statues and mounts can be bought with gems before their "Use" item arrives. The item is still needed to use them.
 - Coins and gems are no longer given again after reconnecting.
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
@@ -48,6 +52,10 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Nouvelles limites pour les paliers d’habitants et de trésorerie.
 - Les pièces et les gemmes ne sont plus redonnées après une reconnexion.
 - Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
+- Nouveaux checks de Norse Lands pour le nombre de personnes portant un bouclier (`shield_checks`).
+- Compilé pour la version 2.5.4 du jeu, qui demande un BepInEx plus récent. Voir le README.
+- Les checks de coffres sont envoyés en solo. La 0.3.7 utilisait un appel réservé aux invités en coop en ligne.
+- Les technologies de pierre et de fer contrôlent vraiment les constructions. La 0.3.7 n’avait pas d’effet chez l’hôte.
 
 ### 0.3.7
 

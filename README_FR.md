@@ -1,19 +1,20 @@
 # Kingdom Two Crowns — Archipelago
 
-Ce projet poursuit le [mod Archipelago original de Catalyss](https://github.com/Catalyss/Archipelago-Kingdom2Crown), créé pour une ancienne version de Kingdom Two Crowns. Cette version a été mise à jour pour Kingdom Two Crowns 2.4.3 avec l’aide de l’IA (ChatGPT/Codex). Chacun peut reprendre, forker et adapter le projet ; merci de conserver les mentions des composants tiers et de respecter les licences de ses dépendances.
+Ce projet poursuit le [mod Archipelago original de Catalyss](https://github.com/Catalyss/Archipelago-Kingdom2Crown), créé pour une ancienne version de Kingdom Two Crowns. Cette version a été mise à jour pour Kingdom Two Crowns 2.5.4 avec l’aide de l’IA (ChatGPT/Codex). Chacun peut reprendre, forker et adapter le projet ; merci de conserver les mentions des composants tiers et de respecter les licences de ses dépendances.
 
 Intégration Archipelago pour **Kingdom Two Crowns**.
 
 ## Compatibilité visée
 
-- Kingdom Two Crowns **2.4.3**, Windows x64
+- Kingdom Two Crowns **2.5.4** (Unity 6000.3), Windows x64
 - Archipelago **0.6.8** (version minimale requise par cet APWorld)
 - Plugin du mod **0.4.0**
 - APWorld **0.4.0**
-- BepInEx **6.0.0-be.753**, Unity IL2CPP, Windows x64
+- BepInEx **6.0.0-be.794 avec le correctif Kingdom Two Crowns**, Unity IL2CPP, Windows x64
 
-La version de base testée est BepInEx **6.0.0-be.753**. Le jeu ne démarrait pas avec le seul contenu officiel de cette version dans notre installation de test. `PatchAK2C.zip` fournit donc un ensemble `core` et `patchers` issu du modpack fonctionnel, qui remplace les fichiers correspondants et permet au jeu de démarrer dans cette configuration. Ce zip n’est pas une installation BepInEx autonome : installe d’abord l’archive officielle `.753`.
+Le plugin a été compilé avec les fichiers du jeu 2.5.4. Il n’a pas encore été testé en partie.
 
+BepInEx 6.0.0-be.753 ne peut pas lancer de mods avec la version 2.5.4 du jeu : il s’arrête avec `Unsupported metadata version found! We support 23-31, got 39`. `PatchAK2C.zip` a la même limite : ne l’utilise pas avec cette version.
 
 ## Notes de version
 
@@ -23,26 +24,25 @@ Consulte les [notes de version](RELEASE_NOTES-EN-FR.md).
 
 - `BepInEx/plugins/ArchipelagoRandomizer/` — plugin du mod et DLL dont il dépend.
 - `K2CArchipelagoRandomizer.zip` — DLL du plugin du mod et dépendances nécessaires à l’exécution.
-- `PatchAK2C.zip` — fichiers `core` et `patchers` à copier dans le dossier `BepInEx` du jeu en remplaçant les fichiers existants.
+- `PatchAK2C.zip` — fichiers BepInEx pour la version 2.4.3 du jeu uniquement. Inutile avec la 2.5.4.
 - `kingdomtwocrowns.apworld` — monde Archipelago à installer pour générer une partie en local.
 - `worlds/kingdomtwocrowns/` — sources de l’APWorld.
 - `src/Mod/` — sources du plugin BepInEx.
 
 ## Installer BepInEx
 
-Télécharge l’archive exacte **Unity IL2CPP, Windows x64, build 753** :
+Utilise [BepInEx 6.0.0-be.794 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/releases/tag/bepinex-be.794-ktc.1), une version communautaire de l’auteur du mod Royal Regalia. Ce n’est pas une version officielle de BepInEx.
 
-[`BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.753+0d275a4.zip`](https://builds.bepinex.dev/projects/bepinex_be/753/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.753%2B0d275a4.zip)
-
-Décompresse son contenu dans le dossier du jeu où se trouve `KingdomTwoCrowns.exe`. Le [guide officiel d’installation IL2CPP de BepInEx](https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html) décrit l’installation de base. L’archive officielle fournit la base BepInEx ; `PatchAK2C.zip` dans ce dépôt apporte les dossiers `core` et `patchers` nécessaires à la configuration testée ici.
+1. Ferme le jeu. Si un ancien BepInEx est installé, supprime `BepInEx/core` et `BepInEx/interop` du dossier du jeu.
+2. Décompresse le zip dans le dossier contenant `KingdomTwoCrowns.exe`, en remplaçant les fichiers existants.
+3. Lance le jeu une fois et patiente. Le premier lancement crée les fichiers de `BepInEx/interop` et peut prendre plusieurs minutes.
 
 ## Installer le mod
 
-1. Décompresse BepInEx `.753` dans le dossier du jeu où se trouve `KingdomTwoCrowns.exe`.
-2. Ferme le jeu s’il est ouvert. Décompresse `PatchAK2C.zip` dans un dossier temporaire, puis copie ses dossiers `core` et `patchers` dans le dossier `BepInEx` du jeu. Accepte le remplacement des fichiers existants. Les destinations sont `BepInEx/core` et `BepInEx/patchers`. Le zip ne contient pas les dossiers `BepInEx` englobants.
-3. Copie le dossier `BepInEx/plugins/ArchipelagoRandomizer` de ce dépôt dans le dossier `BepInEx/plugins` du jeu.
-4. Pour générer une partie Archipelago en local, installe `kingdomtwocrowns.apworld` dans l’Archipelago Launcher avec **Install APWorld**. Tu peux aussi double-cliquer sur le fichier `.apworld`. Consulte le [guide de configuration Archipelago](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). Le fichier `.apworld` sert au générateur ; les DLL du mod doivent être dans le jeu.
-5. Lance le jeu, saisis l’adresse et le port du serveur, le nom du slot et le mot de passe éventuel dans le panneau de connexion, puis charge la graine générée. Le mode DeathLink se choisit dans le YAML généré.
+1. Installe BepInEx comme indiqué ci-dessus.
+2. Copie le dossier `BepInEx/plugins/ArchipelagoRandomizer` de ce dépôt dans le dossier `BepInEx/plugins` du jeu.
+3. Pour générer une partie Archipelago en local, installe `kingdomtwocrowns.apworld` dans l’Archipelago Launcher avec **Install APWorld**. Tu peux aussi double-cliquer sur le fichier `.apworld`. Consulte le [guide de configuration Archipelago](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). Le fichier `.apworld` sert au générateur ; les DLL du mod doivent être dans le jeu.
+4. Lance le jeu, saisis l’adresse et le port du serveur, le nom du slot et le mot de passe éventuel dans le panneau de connexion, puis charge la graine générée. Le mode DeathLink se choisit dans le YAML généré.
 
 ## DeathLink
 
@@ -52,7 +52,7 @@ BepInEx crée les fichiers d’interop IL2CPP du jeu lors du premier lancement. 
 
 ## Compiler les sources
 
-Installe le SDK .NET 6 et BepInEx 6.0.0-be.753, puis lance le jeu une fois afin que BepInEx génère `BepInEx/interop`. Compile ensuite le projet :
+Installe le SDK .NET 6 et BepInEx comme indiqué ci-dessus, puis lance le jeu une fois afin que BepInEx génère `BepInEx/interop`. Compile ensuite le projet :
 
 ```powershell
 dotnet build src/Mod/APKingdom2Crown.csproj -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\Kingdom Two Crowns"
@@ -66,7 +66,7 @@ Après le lancement, consulte `BepInEx/LogOutput.log`. Pour signaler un problèm
 
 ## Composants tiers
 
-BepInEx est un projet séparé distribué sous licence LGPL-2.1. `PatchAK2C.zip` redistribue les fichiers BepInEx `core` et le patcher de gestionnaire de configuration provenant du modpack de test ; installe d’abord la base officielle `.753`. Les DLL de dépendances incluses conservent leurs licences respectives ; voir [THIRD_PARTY.md](THIRD_PARTY.md).
+BepInEx est un projet séparé distribué sous licence LGPL-2.1. `PatchAK2C.zip` redistribue les fichiers BepInEx `core` et le patcher de gestionnaire de configuration provenant du modpack de test ; installe d’abord BepInEx comme indiqué ci-dessus. Les DLL de dépendances incluses conservent leurs licences respectives ; voir [THIRD_PARTY.md](THIRD_PARTY.md).
 
 
 

@@ -66,7 +66,7 @@ def _base_campaign(mounts: Tuple[Dict[str, int], ...], missing: FrozenSet[str] =
         coin_chests=(3, 2, 3, 1, 0),
         gem_chests=(0, 3, 3, 3, 3),
         portals=(1, 3, 5, 7, 7),
-        missing_milestones=missing,
+        missing_milestones=missing | {"Shields"},
     )
 
 

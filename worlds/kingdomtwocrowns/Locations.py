@@ -9,7 +9,7 @@ class KTCLocation(Location):
     game: str = "Kingdom Two Crowns"
 
 
-# IDs 755180-755270 are reserved for the nine optional milestone families.
+# IDs 755180-755270 are reserved for the first nine milestone families, and 755340-755353 for Shields.
 # Keep this order synchronized with Plugin.MilestoneFamilies in the mod. IDs are assigned by position,
 # so the catapult thresholds that cannot be reached stay here and are skipped below.
 MILESTONES = {
@@ -22,6 +22,7 @@ MILESTONES = {
     "Pikemen": [5, 10, 15, 20, 30, 40, 50, 65, 75],
     "Catapults": [1, 2, 4, 6, 10],
     "Treasury": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
+    "Shields": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
 }
 MILESTONE_OPTIONS = {
     "Residents": "population_checks",
@@ -33,8 +34,9 @@ MILESTONE_OPTIONS = {
     "Pikemen": "pikeman_checks",
     "Catapults": "catapult_checks",
     "Treasury": "treasury_checks",
+    "Shields": "shield_checks",
 }
-PEOPLE_FAMILIES = {"Residents", "Archers", "Workers", "Farmers", "Pikemen"}
+PEOPLE_FAMILIES = {"Residents", "Archers", "Workers", "Farmers", "Pikemen", "Shields"}
 KNIGHT_FAMILIES = {"Basic Knights", "Iron Knights"}
 MAX_CATAPULTS = 2
 # Four from the town center plus three brought by boat.
@@ -124,12 +126,15 @@ location_table = {
 
 _next_id = 755179
 for _family, _thresholds in MILESTONES.items():
+    if _family == "Shields":
+        assert _next_id == 755270
+        _next_id = 755339
     for _threshold in _thresholds:
         _next_id += 1
         if _family == "Catapults" and _threshold > MAX_CATAPULTS:
             continue
         location_table[f"{_family} {_threshold}"] = _next_id
-assert _next_id == 755270
+assert _next_id == 755353
 
 
 def enabled_milestones(campaign: Campaign, options) -> Dict[str, List[int]]:

@@ -51,7 +51,7 @@ public class Plugin : BasePlugin
     internal static readonly string[] MilestoneFamilies =
     {
         "Residents", "Archers", "Workers", "Basic Knights", "Iron Knights",
-        "Farmers", "Pikemen", "Catapults", "Treasury"
+        "Farmers", "Pikemen", "Catapults", "Treasury", "Shields"
     };
     internal static readonly int[][] MilestoneThresholds =
     {
@@ -63,6 +63,7 @@ public class Plugin : BasePlugin
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 1, 2, 4, 6, 10 },
+        new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 }
     };
     // The highest threshold in use per family; 0 means the family is off.
@@ -125,7 +126,7 @@ public class Plugin : BasePlugin
         string[] optionKeys =
         {
             "population_checks", "archer_checks", "worker_checks", "basic_knight_checks", "iron_knight_checks",
-            "farmer_checks", "pikeman_checks", "catapult_checks", "treasury_checks"
+            "farmer_checks", "pikeman_checks", "catapult_checks", "treasury_checks", "shield_checks"
         };
         for (int i = 0; i < optionKeys.Length; i++)
             MilestoneLimits[i] = ReadSlotInt(slotData, optionKeys[i], 0);
@@ -299,13 +300,29 @@ public class SteedPayPatch
     }
 }
 
+/// <summary>
+/// The game's ReceiveOpenCall and ReceiveCompleteCall only run on an online co-op guest. For everyone else a
+/// chest opens inside OnTriggerStay2D, so that is where the check has to come from.
+/// </summary>
+[HarmonyPatch(typeof(Chest), "OnTriggerStay2D")]
+public class ChestTriggerPatch
+{
+    static void Prefix(Chest __instance, out bool __state) => __state = __instance._wasTriggered;
+
+    static void Postfix(Chest __instance, bool __state)
+    {
+        if (!__state && __instance._wasTriggered) ChestOpenPatch.SendCheck(__instance);
+    }
+}
+
 [HarmonyPatch(typeof(Chest), "ReceiveCompleteCall")]
 public class ChestOpenPatch
 {
-    static void Postfix(Chest __instance)
+    static void Postfix(Chest __instance) => SendCheck(__instance);
+
+    internal static void SendCheck(Chest __instance)
     {
         if (!Plugin.APconnected) return;
-        // A completed opening/spill is a better signal than the initial open request.
         if (__instance.currencyType == CurrencyType.Coins)
         {
             APHelper.SendNextProgressiveCheck("Progressive Coin Chest", APCampaign.CoinChestCount);
@@ -396,6 +413,47 @@ public class StatueOnPayPatch
     }
 }
 
+/// <summary>
+/// Makes the stone and iron items decide what can be built. The game's own setters do not store anything for the
+/// host, whose answer comes from the save file, so the getters have to be overridden instead.
+/// </summary>
+public static class TechnologyPatch
+{
+    private static (IntPtr kingdom, bool stone, bool iron) lastShared;
+
+    private static bool HasStone => APItemRegistry.IsCollected(APIDRegistry.Get("Stone Technology"));
+    private static bool HasIron => APItemRegistry.IsCollected(APIDRegistry.Get("Iron Technology"));
+
+    [HarmonyPatch(typeof(Kingdom), nameof(Kingdom.StoneBuildingUnlocked), MethodType.Getter)]
+    public static class StoneGetter
+    {
+        static void Postfix(ref bool __result)
+        {
+            if (Plugin.APconnected) __result = HasStone;
+        }
+    }
+
+    [HarmonyPatch(typeof(Kingdom), nameof(Kingdom.IronBuildingUnlocked), MethodType.Getter)]
+    public static class IronGetter
+    {
+        static void Postfix(ref bool __result)
+        {
+            if (Plugin.APconnected) __result = HasIron;
+        }
+    }
+
+    /// <summary>The setters send the state to an online co-op guest.</summary>
+    public static void ShareWithGuest(Kingdom kingdom)
+    {
+        var current = (kingdom.Pointer, HasStone, HasIron);
+        if (current == lastShared) return;
+        lastShared = current;
+        kingdom.StoneBuildingUnlocked = current.Item2;
+        kingdom.IronBuildingUnlocked = current.Item3;
+        Plugin.Log.LogInfo($"[AP] Building technology: stone {current.Item2}, iron {current.Item3}.");
+    }
+}
+
 [HarmonyPatch(typeof(Kingdom), "Update")]
 public class KingdomUpdatePatch
 {
@@ -403,8 +461,7 @@ public class KingdomUpdatePatch
     {
         if (!Plugin.APconnected) return;
         APCheckTracker.Update(__instance);
-        __instance.StoneBuildingUnlocked = APItemRegistry.IsCollected(APIDRegistry.Get("Stone Technology"));
-        __instance.IronBuildingUnlocked = APItemRegistry.IsCollected(APIDRegistry.Get("Iron Technology"));
+        TechnologyPatch.ShareWithGuest(__instance);
 
         // Handle campfire when castle not yet built
         if (!__instance.castle)
@@ -444,7 +501,7 @@ public static class APCheckTracker
         "_wasPromoted", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     private static int updateCounter;
     private static ProgressHelper progressHelper;
-    private static int[,] islandPeaks = new int[APCampaign.MaxIslands, 9];
+    private static int[,] islandPeaks = new int[APCampaign.MaxIslands, Plugin.MilestoneFamilies.Length];
     private static ConfigEntry<string> savedPeaks;
     private static ConfigEntry<string> savedLocations;
     private static ConfigEntry<int> savedItemCount;
@@ -502,7 +559,7 @@ public static class APCheckTracker
         string[] values = savedPeaks.Value.Split(',');
         for (int i = 0; i < islandPeaks.Length; i++)
             if (i < values.Length && int.TryParse(values[i], out int value))
-                islandPeaks[i / 9, i % 9] = Math.Max(0, value);
+                islandPeaks[i / Plugin.MilestoneFamilies.Length, i % Plugin.MilestoneFamilies.Length] = Math.Max(0, value);
         foreach (string value in savedLocations.Value.Split(','))
             if (long.TryParse(value, out long locationId) && locationId >= 0)
                 KnownCheckedLocationIds.Add(locationId);
@@ -518,7 +575,7 @@ public static class APCheckTracker
 
         int residents = (kingdom.Workers?.Count ?? 0) + (kingdom.Archers?.Count ?? 0)
                         + (kingdom.Knights?.Count ?? 0) + (kingdom.Farmers?.Count ?? 0)
-                        + (kingdom.Pikemen?.Count ?? 0);
+                        + (kingdom.Pikemen?.Count ?? 0) + (kingdom.Berserkers?.Count ?? 0);
         var peasantType = Il2CppSystem.Type.GetType("Peasant, Assembly-CSharp");
         if (peasantType != null)
         {
@@ -548,7 +605,8 @@ public static class APCheckTracker
             kingdom.Farmers?.Count ?? 0,
             kingdom.Pikemen?.Count ?? 0,
             (kingdom.catapults?.left != null ? 1 : 0) + (kingdom.catapults?.right != null ? 1 : 0),
-            GetStoredCoins(kingdom.banker)
+            GetStoredCoins(kingdom.banker),
+            APCampaign.IsNorseLands ? CountShields() : 0
         };
         bool changed = false;
         for (int category = 0; category < current.Length; category++)
@@ -683,6 +741,16 @@ public static class APCheckTracker
         return count;
     }
 
+    private static int CountShields()
+    {
+        // Builders and archers are the only people who pick up shields.
+        var shieldUsers = UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<NpcShieldUser>());
+        int count = 0;
+        foreach (var obj in shieldUsers)
+            if (obj != null && Il2CppObjectPool.Get<NpcShieldUser>(obj.Pointer).HasShield()) count++;
+        return count;
+    }
+
     private static int GetStoredCoins(Banker banker)
     {
         if (banker == null || BankedCoinsProperty == null) return 0;
@@ -699,7 +767,7 @@ public static class APCheckTracker
         if (savedPeaks == null) return;
         var values = new List<string>(islandPeaks.Length);
         for (int island = 0; island < APCampaign.MaxIslands; island++)
-            for (int category = 0; category < 9; category++)
+            for (int category = 0; category < Plugin.MilestoneFamilies.Length; category++)
                 values.Add(islandPeaks[island, category].ToString());
         savedPeaks.Value = string.Join(",", values);
         Plugin.Instance.Config.Save();
@@ -1016,8 +1084,11 @@ public static class APIDsRegisterClass
         // --- Multi-island milestone checks (IDs 755180-755270) ---
         int milestoneId = 755180;
         for (int family = 0; family < Plugin.MilestoneFamilies.Length; family++)
+        {
+            if (Plugin.MilestoneFamilies[family] == "Shields") milestoneId = 755340;
             foreach (int threshold in Plugin.MilestoneThresholds[family])
                 APIDRegistry.AddNew($"{Plugin.MilestoneFamilies[family]} {threshold}", milestoneId++);
+        }
 
         // --- Island 3 ---                     
         APIDRegistry.AddNew("Island 3 Liberation", 755117);                     //Location

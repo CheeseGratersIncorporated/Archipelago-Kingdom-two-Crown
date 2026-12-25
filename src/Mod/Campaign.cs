@@ -10,7 +10,6 @@ public static class APCampaign
 {
     public const int MaxIslands = 6;
 
-    private const int DeadLands = 2;
     private const int NorseLands = 3;
 
     private static readonly HashSet<Hermit.HermitType> LoggedHermitTypes = new();
@@ -33,20 +32,17 @@ public static class APCampaign
     }
 
     /// <summary>
-    /// True when the loaded game is recognisably a different campaign from the one the slot was generated for.
-    /// Europe and Shogun are not told apart.
+    /// True when the loaded game is a different campaign from the one the slot was generated for.
+    /// The APWorld's campaign values are the game's own BiomeIndex values.
     /// </summary>
     public static bool IsWrongCampaignLoaded()
     {
         var holder = BiomeHolder.Inst;
         if (holder == null || holder.LoadedBiome == null) return false;
 
-        int biome = holder.BiomeIndex;
-        if (Id == NorseLands) return biome != BiomeHolder.NorselandsBiomeIndex;
-        if (Id == DeadLands) return biome != BiomeHolder.DeadlandsBiomeIndex;
-        return biome == BiomeHolder.NorselandsBiomeIndex
-               || biome == BiomeHolder.DeadlandsBiomeIndex
-               || biome == BiomeHolder.GreeceBiomeIndex;
+        // The 80s event biome is a reskin of Europe.
+        int biome = holder.BiomeIndex == BiomeHolder.K80sOakAndBirchBiomeIndex ? 0 : holder.BiomeIndex;
+        return biome != Id;
     }
 
     /// <summary>
