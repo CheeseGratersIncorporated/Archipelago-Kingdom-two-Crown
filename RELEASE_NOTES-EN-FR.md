@@ -2,6 +2,22 @@
 
 ## English
 
+### 0.4.0
+
+Generate a new game. Plugin and APWorld must both be 0.4.0.
+
+- New `campaign` option: Europe, Shogun, Dead Lands or Norse Lands. Each one only has the mounts, hermits, chests, portals and islands that exist in it. Norse Lands has six islands.
+- Removed checks that could never be completed: Catapults 4, 6 and 10, and mounts that are in no campaign.
+- Liberating any island now requires the iron keep. Portals and lighthouses require the castle keep.
+- Knight checks above 7 require the Warrior hermit.
+- Gem purchases are only in logic once received Gem Packs cover any buying order. Gem Packs always give 3 gems.
+- New limits for people and treasury milestones.
+- Statues and mounts can be bought with gems before their "Use" item arrives. The item is still needed to use them.
+- Coins and gems are no longer given again after reconnecting.
+- Removed the numpad debug keys and Castle Unlock T7, which did nothing.
+
+### 0.3.7
+
 Generate a new game to use the updated names and logic.
 
 ### Mod plugin
@@ -20,6 +36,20 @@ Generate a new game to use the updated names and logic.
 - IDs for renamed items and locations remain unchanged.
 
 ## Français
+
+### 0.4.0
+
+Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deux être en 0.4.0.
+
+- Nouvelle option `campaign` : Europe, Shogun, Dead Lands ou Norse Lands. Chaque campagne n’a que ses propres montures, ermites, coffres, portails et îles.
+- Suppression des checks impossibles : catapultes 4, 6 et 10, et montures absentes des campagnes.
+- Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
+- Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
+- Nouvelles limites pour les paliers d’habitants et de trésorerie.
+- Les pièces et les gemmes ne sont plus redonnées après une reconnexion.
+- Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
+
+### 0.3.7
 
 Il faut générer une nouvelle partie pour prendre en compte les noms et la logique mis à jour.
 

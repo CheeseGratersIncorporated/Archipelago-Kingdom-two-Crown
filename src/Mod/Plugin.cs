@@ -65,7 +65,8 @@ public class Plugin : BasePlugin
         new[] { 1, 2, 4, 6, 10 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 }
     };
-    internal static bool[] MilestoneChecksEnabled = { true, true, true, true, true, true, true, true, true };
+    // The highest threshold in use per family; 0 means the family is off.
+    internal static int[] MilestoneLimits = new int[MilestoneFamilies.Length];
     internal static int GoalMode;
     internal static int GoalIslandCount = 5;
     internal static int GoalPortalCount = 23;
@@ -120,13 +121,14 @@ public class Plugin : BasePlugin
     {
         if (slotData == null) return;
 
+        APCampaign.Apply(slotData);
         string[] optionKeys =
         {
             "population_checks", "archer_checks", "worker_checks", "basic_knight_checks", "iron_knight_checks",
             "farmer_checks", "pikeman_checks", "catapult_checks", "treasury_checks"
         };
         for (int i = 0; i < optionKeys.Length; i++)
-            MilestoneChecksEnabled[i] = ReadSlotInt(slotData, optionKeys[i], 1) != 0;
+            MilestoneLimits[i] = ReadSlotInt(slotData, optionKeys[i], 0);
 
         GoalMode = ReadSlotInt(slotData, "goal", 0);
         GoalIslandCount = ReadSlotInt(slotData, "goal_island_count", 5);
@@ -137,7 +139,7 @@ public class Plugin : BasePlugin
         APGoalTracker.Reset();
     }
 
-    private static int ReadSlotInt(Dictionary<string, object> slotData, string key, int fallback)
+    internal static int ReadSlotInt(Dictionary<string, object> slotData, string key, int fallback)
     {
         try
         {
@@ -215,12 +217,14 @@ public class Plugin : BasePlugin
 
     internal static void ResetLocalDeathTracking() => LocalDeathReported = false;
 
+    internal static bool IsCurrencyItem(long itemId) => itemId is 755300 or 755301 or 755303;
+
     internal static bool ApplyReceivedItem(long itemId)
     {
         if (itemId == 755300)
             return GiveCurrency(CurrencyType.Coins, UnityEngine.Random.Range(5, 11));
         if (itemId == 755301)
-            return GiveCurrency(CurrencyType.Gems, UnityEngine.Random.Range(1, 4));
+            return GiveCurrency(CurrencyType.Gems, 3);
         if (itemId == 755303)
             return GiveCurrency(CurrencyType.Coins, 1);
 
@@ -266,64 +270,32 @@ public class Plugin : BasePlugin
 
 
 [HarmonyPatch(typeof(SteedSpawn), "Pay")]
-public class SteedSpawnPayBlockPatch
+public class SteedSpawnPayPatch
 {
     static void Postfix(SteedSpawn __instance)
     {
         if (!Plugin.APconnected || __instance == null) return;
         foreach (var steed in __instance.steeds)
-            steed.forceBlockPayment = true;
+            SteedPayPatch.CompleteUnlock(steed);
     }
 }
 
 [HarmonyPatch(typeof(Steed), "Pay")]
 public class SteedPayPatch
 {
-    static readonly string[] SteedUnlockNames =
-    {
-        "Bear Unlocks",
-        "Stag Unlocks",
-        "Lizard Unlocks",
-        "Unicorn Unlocks",
-        "Wolf P1 Unlocks",
-        "Warhorse P1 Unlocks",
-        "Horse Fast Unlocks",
-        "Griffin P1 Unlocks",
-        "Griffin Skull P1 Unlocks",
-        "Horse Stamina Unlocks",
-        "Wolf_norselands Unlocks",
-        "Reindeer Unlocks",
-        "Horse Burst Unlocks",
-        "Rainbow Pony Unlocks",
-        "Warhorse Plague P1 Unlocks",
-        "Norselands Island 6 Wolf Unlocks",
-        "Unicorn Dark Unlocks"
-    };
-
     static void Postfix(Steed __instance)
     {
-        if (!Plugin.APconnected || __instance == null) return;
+        if (!Plugin.APconnected) return;
+        CompleteUnlock(__instance);
+    }
 
-        foreach (var unlockName in SteedUnlockNames)
-        {
-            string steedName = unlockName == "Norselands Island 6 Wolf Unlocks"
-                ? "Wolf Norselands P1"
-                : unlockName.Replace(" Unlocks", "");
-            if (!__instance.name.Contains(steedName, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var id = APIDRegistry.Get(unlockName);
-            if (id != -1)
-            {
-                Plugin.AP?.CompleteLocation(id);
-                Plugin.Log.LogInfo($"[AP] Purchased steed '{__instance.name}' → Completed location '{unlockName}' (ID {id})");
-            }
-            else
-            {
-                Plugin.Log.LogWarning($"[AP] No registry entry found for '{unlockName}'");
-            }
-            return;
-        }
+    internal static void CompleteUnlock(Steed steed)
+    {
+        if (steed == null) return;
+        string mount = APCampaign.MountName(steed);
+        Plugin.Log.LogInfo($"[AP] Paid for mount '{steed.name}' (type {steed.steedType}, check '{mount ?? "none"}').");
+        if (mount != null)
+            APCheckTracker.CompleteLocationIfNeeded($"{mount} Unlocks");
     }
 }
 
@@ -336,11 +308,11 @@ public class ChestOpenPatch
         // A completed opening/spill is a better signal than the initial open request.
         if (__instance.currencyType == CurrencyType.Coins)
         {
-            APHelper.SendNextProgressiveCheck("Progressive Coin Chest", 9);
+            APHelper.SendNextProgressiveCheck("Progressive Coin Chest", APCampaign.CoinChestCount);
         }
         else if (__instance.currencyType == CurrencyType.Gems)
         {
-            APHelper.SendNextProgressiveCheck("Progressive Coin Gem", 12);
+            APHelper.SendNextProgressiveCheck("Progressive Coin Gem", APCampaign.GemChestCount);
         }
     }
 }
@@ -360,40 +332,13 @@ public class PortalOnDestroyPatch
 [HarmonyPatch(typeof(Steed), "Update")]
 public class SteedUpdatePatch
 {
-    static readonly string[] SteedUnlockNames =
-    {
-        "Bear Use",
-        "Stag Use",
-        "Lizard Use",
-        "Unicorn Use",
-        "Wolf P1 Use",
-        "Warhorse P1 Use",
-        "Horse Fast Use",
-        "Griffin P1 Use",
-        "Griffin Skull P1 Use",
-        "Horse Stamina Use",
-        "Wolf_norselands Use",
-        "Reindeer Use",
-        "Horse Burst Use",
-        "Rainbow Pony Use",
-        "Warhorse Plague P1 Use",
-        "Wolf Norselands P1 Use",
-        "Unicorn Dark Use"
-    };
-
     static void Postfix(Steed __instance)
     {
         if (!Plugin.APconnected) return;
-        foreach (var unlockName in SteedUnlockNames)
-        {
-            if (__instance.name.Contains(unlockName.Replace(" Use", ""), StringComparison.OrdinalIgnoreCase))
-            {
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get(unlockName));
-                break;
-            }
-        }
+        string mount = APCampaign.MountName(__instance);
+        if (mount != null)
+            __instance.forceBlockPayment = APCampaign.ShouldBlockUse($"{mount} Unlocks", $"{mount} Use");
     }
-
 }
 
 [HarmonyPatch(typeof(Hermit), "Update")]
@@ -402,24 +347,9 @@ public class HermitUpdatePatch
     static void Postfix(Hermit __instance)
     {
         if (!Plugin.APconnected) return;
-        switch (__instance.Type)
-        {
-            case Hermit.HermitType.Ballista:
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get("Hermit Ballista Use"));
-                break;
-            case Hermit.HermitType.Baker:
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get("Hermit Bakery Use"));
-                break;
-            case Hermit.HermitType.Horn:
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get("Hermit Horn Use"));
-                break;
-            case Hermit.HermitType.Knight:
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get("Hermit Warrior Use"));
-                break;
-            case Hermit.HermitType.Horse:
-                __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get("Hermit Stable Use"));
-                break;
-        }
+        string hermit = APCampaign.HermitName(__instance.Type);
+        if (hermit != null)
+            __instance.forceBlockPayment = !APItemRegistry.IsCollected(APIDRegistry.Get($"{hermit} Use"));
     }
 }
 
@@ -429,27 +359,12 @@ public class CabinOnPayPatch
     static void Prefix(Cabin __instance)
     {
         if (!Plugin.APconnected) return;
-        __instance.hermitPrefab.forceBlockPayment = true;
+        string hermit = APCampaign.HermitName(__instance.hermitType);
+        Plugin.Log.LogInfo($"[AP] Paid for hermit type {__instance.hermitType} (check '{hermit ?? "none"}').");
+        if (hermit == null) return;
 
-        switch (__instance.hermitType)
-        {
-            case Hermit.HermitType.Ballista:
-                Plugin.AP?.CompleteLocation(APIDRegistry.Get("Hermit Ballista Unlock"));
-                break;
-            case Hermit.HermitType.Baker:
-                Plugin.AP?.CompleteLocation(APIDRegistry.Get("Hermit Bakery Unlock"));
-                break;
-            case Hermit.HermitType.Horn:
-                Plugin.AP?.CompleteLocation(APIDRegistry.Get("Hermit Horn Unlock"));
-                break;
-            case Hermit.HermitType.Knight:
-                Plugin.AP?.CompleteLocation(APIDRegistry.Get("Hermit Warrior Unlock"));
-                break;
-            case Hermit.HermitType.Horse:
-                Plugin.AP?.CompleteLocation(APIDRegistry.Get("Hermit Stable Unlock"));
-                break;
-        }
-        Plugin.Log.LogInfo($"[AP] Hermit Brough → Sending Check for Location ");
+        __instance.hermitPrefab.forceBlockPayment = true;
+        APCheckTracker.CompleteLocationIfNeeded($"{hermit} Unlock");
     }
 }
 
@@ -473,26 +388,11 @@ public class StatueOnPayPatch
 {
     static void Prefix(Statue __instance)
     {
-        if (!Plugin.APconnected) return;
-        if (__instance.deityStatus == Statue.DeityStatus.GemLocked)
-        {
-            switch (__instance.deity)
-            {
-                case Statue.Deity.Archer:
-                    Plugin.AP?.CompleteLocation(APIDRegistry.Get("Archery Unlocks"));
-                    break;
-                case Statue.Deity.Worker:
-                    Plugin.AP?.CompleteLocation(APIDRegistry.Get("Building Unlocks"));
-                    break;
-                case Statue.Deity.Knight:
-                    Plugin.AP?.CompleteLocation(APIDRegistry.Get("Knights Unlocks"));
-                    break;
-                case Statue.Deity.Farmer:
-                    Plugin.AP?.CompleteLocation(APIDRegistry.Get("Scythe Unlocks"));
-                    break;
-            }
-        }
-        Plugin.Log.LogInfo($"[AP] Hermit Brough → Sending Check for Location ");
+        if (!Plugin.APconnected || __instance.deityStatus != Statue.DeityStatus.GemLocked) return;
+        string statue = StatueBlocker.StatueName(__instance.deity);
+        Plugin.Log.LogInfo($"[AP] Unlocked statue {__instance.deity} (check '{statue ?? "none"}').");
+        if (statue != null)
+            APCheckTracker.CompleteLocationIfNeeded($"{statue} Unlocks");
     }
 }
 
@@ -528,7 +428,6 @@ public class KingdomUpdatePatch
             Castle.Level.Castle4 => "Progressive Castle Unlock T4",
             Castle.Level.Castle5 => "Progressive Castle Unlock T5",
             Castle.Level.Castle6 => "Progressive Castle Unlock T6",
-            Castle.Level.Castle7 => "Progressive Castle Unlock T7",
             _ => null
         };
 
@@ -545,9 +444,10 @@ public static class APCheckTracker
         "_wasPromoted", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     private static int updateCounter;
     private static ProgressHelper progressHelper;
-    private static int[,] islandPeaks = new int[5, 9];
+    private static int[,] islandPeaks = new int[APCampaign.MaxIslands, 9];
     private static ConfigEntry<string> savedPeaks;
     private static ConfigEntry<string> savedLocations;
+    private static ConfigEntry<int> savedItemCount;
     private static readonly HashSet<long> KnownCheckedLocationIds = new();
     private static readonly HashSet<long> LocationsBeingSent = new();
     private static readonly List<(string sceneName, int island, float dueAt)> PendingPortalChecks = new();
@@ -558,7 +458,7 @@ public static class APCheckTracker
     {
         if (portal == null) return;
         int island = CurrentIslandIndex();
-        if (island < 0 || island >= 5) return;
+        if (island < 0) return;
         PendingPortalChecks.Add((portal.gameObject.scene.name, island, Time.time + 1.5f));
     }
 
@@ -573,7 +473,7 @@ public static class APCheckTracker
             if (!activeScene.IsValid() || !activeScene.isLoaded
                 || activeScene.name != check.sceneName || CurrentIslandIndex() != check.island) continue;
             Plugin.Log.LogInfo("[AP] Portal destruction confirmed after the island scene remained active.");
-            APHelper.SendNextProgressiveCheck("Destroy Portal Progressive", 23);
+            APHelper.SendNextProgressiveCheck("Destroy Portal Progressive", APCampaign.PortalCount);
         }
     }
 
@@ -596,10 +496,11 @@ public static class APCheckTracker
         string safeKey = new string((seed + "_" + (Plugin.ConfigSlot?.Value ?? "Monarch"))
             .Where(char.IsLetterOrDigit).ToArray());
         savedPeaks = Plugin.Instance.Config.Bind("AP Check Progress", "IslandPeaks_" + safeKey,
-            string.Join(",", Enumerable.Repeat("0", 45)));
+            "");
         savedLocations = Plugin.Instance.Config.Bind("AP Check Progress", "CheckedLocations_" + safeKey, "");
+        savedItemCount = Plugin.Instance.Config.Bind("AP Check Progress", "ReceivedItems_" + safeKey, 0);
         string[] values = savedPeaks.Value.Split(',');
-        for (int i = 0; i < 45; i++)
+        for (int i = 0; i < islandPeaks.Length; i++)
             if (i < values.Length && int.TryParse(values[i], out int value))
                 islandPeaks[i / 9, i % 9] = Math.Max(0, value);
         foreach (string value in savedLocations.Value.Split(','))
@@ -613,7 +514,7 @@ public static class APCheckTracker
     {
         if (++updateCounter % 15 != 0 || kingdom == null || Plugin.AP?.Session == null) return;
         int island = CurrentIslandIndex();
-        if (island < 0 || island >= 5) return;
+        if (island < 0) return;
 
         int residents = (kingdom.Workers?.Count ?? 0) + (kingdom.Archers?.Count ?? 0)
                         + (kingdom.Knights?.Count ?? 0) + (kingdom.Farmers?.Count ?? 0)
@@ -660,23 +561,21 @@ public static class APCheckTracker
 
         for (int category = 0; category < Plugin.MilestoneFamilies.Length; category++)
         {
-            if (!Plugin.MilestoneChecksEnabled[category]) continue;
+            int limit = Plugin.MilestoneLimits[category];
             // Use the highest island peak. Adding island populations together
             // makes returning to an island award milestones for residents who
             // are no longer present there.
             int totalPeak = 0;
-            for (int i = 0; i < 5; i++) totalPeak = Math.Max(totalPeak, islandPeaks[i, category]);
+            for (int i = 0; i < APCampaign.MaxIslands; i++) totalPeak = Math.Max(totalPeak, islandPeaks[i, category]);
             foreach (int threshold in Plugin.MilestoneThresholds[category])
-                if (totalPeak >= threshold)
+                if (threshold <= limit && totalPeak >= threshold)
                     CompleteLocationIfNeeded($"{Plugin.MilestoneFamilies[category]} {threshold}");
         }
 
         if (Plugin.LighthouseChecksEnabled && kingdom.lighthouse != null
             && kingdom.lighthouse.techAge != TechnologyAge.None)
         {
-            int lighthouseLocation = 755280 + island;
-            if (APIDRegistry.Get($"Island {island + 1} Lighthouse T1") == lighthouseLocation)
-                CompleteLocationIfNeeded($"Island {island + 1} Lighthouse T1");
+            CompleteLocationIfNeeded($"Island {island + 1} Lighthouse T1");
         }
     }
 
@@ -691,6 +590,8 @@ public static class APCheckTracker
     public static bool TryBeginLocationCheck(long locationId)
     {
         ImportServerCheckedLocations();
+        // The slot only has the checks that exist in its campaign and options.
+        if (Plugin.AP?.Session?.Locations?.AllLocations.Contains(locationId) != true) return false;
         if (locationId < 0 || KnownCheckedLocationIds.Contains(locationId)) return false;
         return LocationsBeingSent.Add(locationId);
     }
@@ -728,14 +629,24 @@ public static class APCheckTracker
         Plugin.AP.CompleteLocation(locationId);
     }
 
-    public static int CountCheckedInRange(int firstId, int lastId)
+    public static int CountChecked(Func<int, string> locationName, int count)
     {
-        var checkedLocations = Plugin.AP?.Session?.Locations?.AllLocationsChecked;
-        if (checkedLocations == null) return 0;
-        int count = 0;
-        for (int id = firstId; id <= lastId; id++)
-            if (checkedLocations.Contains(id)) count++;
-        return count;
+        int found = 0;
+        for (int i = 1; i <= count; i++)
+            if (IsLocationChecked(APIDRegistry.Get(locationName(i)))) found++;
+        return found;
+    }
+
+    /// <summary>
+    /// How many received items this slot has already been given, so that reconnecting does not repeat coins and gems.
+    /// </summary>
+    public static int ProcessedItemCount => savedItemCount?.Value ?? 0;
+
+    public static void SaveProcessedItemCount(int count)
+    {
+        if (savedItemCount == null || count <= savedItemCount.Value) return;
+        savedItemCount.Value = count;
+        Plugin.Instance.Config.Save();
     }
 
     private static int CurrentIslandIndex()
@@ -743,8 +654,8 @@ public static class APCheckTracker
         try
         {
             int currentLand = progressHelper != null ? progressHelper.CurrentLand : -1;
-            if (currentLand >= 0 && currentLand < 5) return currentLand;
-            if (currentLand == 5) return 4;
+            if (currentLand >= 0 && currentLand < APCampaign.IslandCount) return currentLand;
+            if (currentLand == APCampaign.IslandCount) return currentLand - 1;
         }
         catch { }
         return -1;
@@ -786,8 +697,8 @@ public static class APCheckTracker
     private static void SaveProgress()
     {
         if (savedPeaks == null) return;
-        var values = new List<string>(45);
-        for (int island = 0; island < 5; island++)
+        var values = new List<string>(islandPeaks.Length);
+        for (int island = 0; island < APCampaign.MaxIslands; island++)
             for (int category = 0; category < 9; category++)
                 values.Add(islandPeaks[island, category].ToString());
         savedPeaks.Value = string.Join(",", values);
@@ -807,7 +718,7 @@ public static class APGoalTracker
         bool complete = false;
         int liberatedFromChecks = liberatedIslands?.Count(value => value) ?? 0;
         int liberatedFromGame = liberatedFromChecks;
-        bool allLandsComplete = liberatedFromChecks >= 5;
+        bool allLandsComplete = false;
         try
         {
             if (progress != null)
@@ -821,13 +732,13 @@ public static class APGoalTracker
             Plugin.Log.LogWarning($"[AP] Could not read the game's island completion status: {ex.Message}");
         }
         int liberated = Math.Max(liberatedFromChecks, liberatedFromGame);
-        int lighthouses = APCheckTracker.CountCheckedInRange(755280, 755284);
-        int portals = APCheckTracker.CountCheckedInRange(755067, 755089);
+        int lighthouses = APCheckTracker.CountChecked(i => $"Island {i} Lighthouse T1", APCampaign.IslandCount);
+        int portals = APCheckTracker.CountChecked(i => $"Destroy Portal Progressive {i}", APCampaign.PortalCount);
 
         switch (Plugin.GoalMode)
         {
-            case 0: complete = allLandsComplete || liberated >= 5; break;
-            case 1: complete = lighthouses >= 5; break;
+            case 0: complete = allLandsComplete || liberated >= APCampaign.IslandCount; break;
+            case 1: complete = lighthouses >= APCampaign.IslandCount; break;
             case 2: complete = liberated >= Plugin.GoalIslandCount; break;
             case 3: complete = lighthouses >= Plugin.GoalIslandCount; break;
             case 4: complete = portals >= Plugin.GoalPortalCount; break;
@@ -1053,6 +964,8 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Destroy Portal Progressive 21", 755087);           //Location  1
         APIDRegistry.AddNew("Destroy Portal Progressive 22", 755088);           //Location  1
         APIDRegistry.AddNew("Destroy Portal Progressive 23", 755089);           //Location  1
+        for (int i = 24; i <= 28; i++)                                          // Norse Lands only
+            APIDRegistry.AddNew($"Destroy Portal Progressive {i}", 755286 + i);
 
         // --- Progressive Castle Unlock ---                        
         APIDRegistry.AddNew("Progressive Castle Unlock T1", 755091);            //Item      1
@@ -1061,7 +974,6 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Progressive Castle Unlock T4", 755094);            //Item      1 
         APIDRegistry.AddNew("Progressive Castle Unlock T5", 755095);  //Stone   //Item      1 
         APIDRegistry.AddNew("Progressive Castle Unlock T6", 755179);  //Stone   //Item      1 
-        APIDRegistry.AddNew("Progressive Castle Unlock T7", 755178);  //Iron    //Item      1 
 
         // --- Hermits ---
         APIDRegistry.AddNew("Hermit Ballista Unlock", 755096);                  //Location  1
@@ -1074,6 +986,11 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Hermit Stable Use", 755103);                       //Item      1
         APIDRegistry.AddNew("Hermit Warrior Unlock", 755104);                   //Location  1
         APIDRegistry.AddNew("Hermit Warrior Use", 755105);                      //Item      1
+
+        APIDRegistry.AddNew("Hermit Fire Tower Unlock", 755320);                //Location  1
+        APIDRegistry.AddNew("Hermit Fire Tower Use", 755400);                   //Item      1
+        APIDRegistry.AddNew("Hermit Berserker Unlock", 755321);                 //Location  1
+        APIDRegistry.AddNew("Hermit Berserker Use", 755401);                    //Item      1
 
         // --- Island 1 ---
         APIDRegistry.AddNew("Island 1 Liberation", 755106);                     //Location  1
@@ -1091,7 +1008,7 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Island 2 Dog", 755116);                            //Location
 
         // --- Multi-island lighthouse checks ---
-        for (int i = 1; i <= 5; i++)
+        for (int i = 1; i <= APCampaign.MaxIslands; i++)
             APIDRegistry.AddNew($"Island {i} Lighthouse T1", 755279 + i);
 
         APIDRegistry.AddNew("Archipelago Goal", 755290);
@@ -1124,42 +1041,46 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Progressive Coin Gem 11", 755131);                 //Location  1
         APIDRegistry.AddNew("Progressive Coin Gem 12", 755132);                 //Location  1
 
+        // --- Island 6 (Norse Lands) ---
+        APIDRegistry.AddNew("Island 6 Liberation", 755322);                     //Location  1
+        APIDRegistry.AddNew("Progressive Coin Chest 10", 755323);               //Location  1
+        APIDRegistry.AddNew("Progressive Coin Chest 11", 755324);               //Location  1
+        APIDRegistry.AddNew("Progressive Coin Chest 12", 755325);               //Location  1
+
         // --- Mount ---
         APIDRegistry.AddNew("Bear Unlocks", 755133);                            //Location  1
         APIDRegistry.AddNew("Stag Unlocks", 755134);                            //Location  1
         APIDRegistry.AddNew("Lizard Unlocks", 755135);                          //Location  1
         APIDRegistry.AddNew("Unicorn Unlocks", 755136);                         //Location  1
-        APIDRegistry.AddNew("Wolf P1 Unlocks", 755137);                         //Location  1
         APIDRegistry.AddNew("Warhorse P1 Unlocks", 755138);                     //Location  1
-        APIDRegistry.AddNew("Horse Fast Unlocks", 755139);                      //Location  1
         APIDRegistry.AddNew("Griffin P1 Unlocks", 755140);                      //Location  1
-        APIDRegistry.AddNew("Griffin Skull P1 Unlocks", 755141);                //Location  1
-        APIDRegistry.AddNew("Horse Stamina Unlocks", 755142);                   //Location  1
-        APIDRegistry.AddNew("Wolf_norselands Unlocks", 755143);                 //Location  1
-        APIDRegistry.AddNew("Reindeer Unlocks", 755144);                        //Location  1
-        APIDRegistry.AddNew("Horse Burst Unlocks", 755145);                     //Location  1
-        APIDRegistry.AddNew("Rainbow Pony Unlocks", 755146);                    //Location  1
-        APIDRegistry.AddNew("Warhorse Plague P1 Unlocks", 755147);              //Location  1  
-        APIDRegistry.AddNew("Norselands Island 6 Wolf Unlocks", 755148);        //Location  1  
-        APIDRegistry.AddNew("Unicorn Dark Unlocks", 755149);                    //Location  1
+        APIDRegistry.AddNew("Draft Horse Unlocks", 755142);                     //Location  1
+        APIDRegistry.AddNew("Blue Wolf Unlocks", 755148);                       //Location  1
+        APIDRegistry.AddNew("Gamigin Unlocks", 755330);                         //Location  1
+        APIDRegistry.AddNew("Golem Unlocks", 755331);                           //Location  1
+        APIDRegistry.AddNew("Beetle Unlocks", 755332);                          //Location  1
+        APIDRegistry.AddNew("Day-Night Horse Unlocks", 755333);                 //Location  1
+        APIDRegistry.AddNew("Cat Chariot Unlocks", 755334);                     //Location  1
+        APIDRegistry.AddNew("Sleipnir Unlocks", 755335);                        //Location  1
+        APIDRegistry.AddNew("Water Horse Unlocks", 755336);                     //Location  1
+        APIDRegistry.AddNew("Golden Boar Unlocks", 755337);                     //Location  1
 
         APIDRegistry.AddNew("Bear Use", 755150);                                //Items     1
         APIDRegistry.AddNew("Stag Use", 755151);                                //Items     1
         APIDRegistry.AddNew("Lizard Use", 755152);                              //Items     1
         APIDRegistry.AddNew("Unicorn Use", 755153);                             //Items     1
-        APIDRegistry.AddNew("Wolf P1 Use", 755154);                             //Items     1
         APIDRegistry.AddNew("Warhorse P1 Use", 755155);                         //Items     1
-        APIDRegistry.AddNew("Horse Fast Use", 755156);                          //Items     1
         APIDRegistry.AddNew("Griffin P1 Use", 755157);                          //Items     1
-        APIDRegistry.AddNew("Griffin Skull P1 Use", 755158);                    //Items     1
-        APIDRegistry.AddNew("Horse Stamina Use", 755159);                       //Items     1
-        APIDRegistry.AddNew("Wolf_norselands Use", 755160);                     //Items     1
-        APIDRegistry.AddNew("Reindeer Use", 755161);                            //Items     1
-        APIDRegistry.AddNew("Horse Burst Use", 755162);                         //Items     1
-        APIDRegistry.AddNew("Rainbow Pony Use", 755163);                        //Items     1
-        APIDRegistry.AddNew("Warhorse Plague P1 Use", 755164);                  //Items     1
-        APIDRegistry.AddNew("Wolf Norselands P1 Use", 755165);                  //Items     1
-        APIDRegistry.AddNew("Unicorn Dark Use", 755166);                        //Items     1
+        APIDRegistry.AddNew("Draft Horse Use", 755159);                         //Items     1
+        APIDRegistry.AddNew("Blue Wolf Use", 755165);                           //Items     1
+        APIDRegistry.AddNew("Gamigin Use", 755402);                             //Items     1
+        APIDRegistry.AddNew("Golem Use", 755403);                               //Items     1
+        APIDRegistry.AddNew("Beetle Use", 755404);                              //Items     1
+        APIDRegistry.AddNew("Day-Night Horse Use", 755405);                     //Items     1
+        APIDRegistry.AddNew("Cat Chariot Use", 755406);                         //Items     1
+        APIDRegistry.AddNew("Sleipnir Use", 755407);                            //Items     1
+        APIDRegistry.AddNew("Water Horse Use", 755408);                         //Items     1
+        APIDRegistry.AddNew("Golden Boar Use", 755409);                         //Items     1
 
         // --- Status ---
         APIDRegistry.AddNew("Archery Use", 755167);                             //Items     1
@@ -1176,25 +1097,22 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Stone Technology", 755175);                        //Item      1  
         APIDRegistry.AddNew("Iron Technology", 755176);                         //Item      1
 
-        APIDRegistry.AddNew("Random Game Effect (junk)", 755177);               //Legacy item ID
         APIDRegistry.AddNew("Gold Pouch", 755300);                              //Random 5-10 coins
-        APIDRegistry.AddNew("Gem Pack", 755301);                                //Random 1-3 gems
+        APIDRegistry.AddNew("Gem Pack", 755301);                                //Three gems
         APIDRegistry.AddNew("Victory", 755302);                                //Goal item
         APIDRegistry.AddNew("Single Gold Coin", 755303);                       //Filler: one coin
 
-        int[] hermitUseIds = { 755097, 755099, 755101, 755103, 755105 };
-        int[] mountUseIds = { 755150, 755151, 755152, 755153, 755154, 755155, 755156, 755157, 755158, 755159, 755160, 755161, 755162, 755163, 755164, 755165, 755166 };
+        int[] hermitUseIds = { 755097, 755099, 755101, 755103, 755105, 755400, 755401 };
+        int[] mountUseIds = { 755150, 755151, 755152, 755153, 755155, 755157, 755159, 755165, 755402, 755403, 755404, 755405, 755406, 755407, 755408, 755409 };
         int[] statusUseIds = { 755167, 755168, 755169, 755170 };
         int[] techUseIds = { 755175, 755176 };
-        int[] castleUseIds = { 755091, 755092, 755093, 755094, 755095, 755179, 755178 };
-        int[] junkIds = { 755177 };
+        int[] castleUseIds = { 755091, 755092, 755093, 755094, 755095, 755179 };
 
         APItemRegistry.RegisterItems(hermitUseIds);
         APItemRegistry.RegisterItems(mountUseIds);
         APItemRegistry.RegisterItems(statusUseIds);
         APItemRegistry.RegisterItems(techUseIds);
         APItemRegistry.RegisterItems(castleUseIds);
-        APItemRegistry.RegisterItems(junkIds);
     }
 
     public static int GetID(string name) => APIDRegistry.Get(name);
@@ -1265,7 +1183,7 @@ public class ProgressUpdateChecks : MonoBehaviour
             return;
         }
         APCheckTracker.SetProgressHelper(PH);
-        lastStates = new bool[5];
+        lastStates = new bool[APCampaign.MaxIslands];
     }
 
     private void Update()
@@ -1282,8 +1200,9 @@ public class ProgressUpdateChecks : MonoBehaviour
             return;
         }
 
-        bool[] currentStates = new bool[5];
-        var stateParts = new List<string>(5);
+        int islandCount = APCampaign.IslandCount;
+        bool[] currentStates = new bool[islandCount];
+        var stateParts = new List<string>(islandCount);
         int rawArrayLength = PH.securedIslands?.Length ?? 0;
         int liberatedCount = 0;
         for (int i = 0; i < currentStates.Length; i++)
@@ -1311,7 +1230,7 @@ public class ProgressUpdateChecks : MonoBehaviour
         }
 
         int completedByGameApi = liberatedCount;
-        bool allCompleteByGameApi = liberatedCount >= 5;
+        bool allCompleteByGameApi = liberatedCount >= islandCount;
         try
         {
             completedByGameApi = Math.Max(0, PH.NumIslandsCompleted);
@@ -1329,14 +1248,14 @@ public class ProgressUpdateChecks : MonoBehaviour
         if (allCompleteByGameApi)
         {
             for (int i = 0; i < currentStates.Length; i++) currentStates[i] = true;
-            liberatedCount = 5;
+            liberatedCount = islandCount;
         }
 
         string islandStatus = string.Join(", ", stateParts)
             + $" | NumIslandsCompleted={completedByGameApi}; AreAllLandsComplete={allCompleteByGameApi}";
         if (!hasLoggedIslandStatus || islandStatus != lastLoggedIslandStatus)
         {
-            Plugin.Log.LogInfo($"[AP] Island goal diagnostic: IsLandSecured={liberatedCount}/5, NumIslandsCompleted={completedByGameApi}/5, AreAllLandsComplete={allCompleteByGameApi}; goal mode={Plugin.GoalMode}, required islands={Plugin.GoalIslandCount}; raw securedIslands length={rawArrayLength}. {islandStatus}");
+            Plugin.Log.LogInfo($"[AP] Island goal diagnostic: IsLandSecured={liberatedCount}/{islandCount}, NumIslandsCompleted={completedByGameApi}/{islandCount}, AreAllLandsComplete={allCompleteByGameApi}; goal mode={Plugin.GoalMode}, required islands={Plugin.GoalIslandCount}; raw securedIslands length={rawArrayLength}. {islandStatus}");
             lastLoggedIslandStatus = islandStatus;
             hasLoggedIslandStatus = true;
         }
@@ -1347,7 +1266,7 @@ public class ProgressUpdateChecks : MonoBehaviour
                 APCheckTracker.CompleteLocationIfNeeded($"Island {i + 1} Liberation");
             lastStates[i] = currentStates[i];
         }
-        APGoalTracker.Evaluate(PH, lastStates);
+        APGoalTracker.Evaluate(PH, currentStates);
     }
 }
 public class StatueBlocker : MonoBehaviour
@@ -1373,26 +1292,21 @@ public class StatueBlocker : MonoBehaviour
         if (checkTimer-- > 0) return;
         checkTimer = 30;
 
-        bool allowed = false;
-        switch (statue.deity)
-        {
-            case Statue.Deity.Archer:
-                allowed = APItemRegistry.IsCollected(APIDRegistry.Get("Archery Use"));
-                break;
-            case Statue.Deity.Worker:
-                allowed = APItemRegistry.IsCollected(APIDRegistry.Get("Building Use"));
-                break;
-            case Statue.Deity.Knight:
-                allowed = APItemRegistry.IsCollected(APIDRegistry.Get("Knights Use"));
-                break;
-            case Statue.Deity.Farmer:
-                allowed = APItemRegistry.IsCollected(APIDRegistry.Get("Scythe Use"));
-                break;
-        }
-
-        statue.forceBlockPayment = !allowed;
+        string name = StatueName(statue.deity);
+        if (name != null)
+            statue.forceBlockPayment = APCampaign.ShouldBlockUse($"{name} Unlocks", $"{name} Use");
     }
+
+    internal static string StatueName(Statue.Deity deity) => deity switch
+    {
+        Statue.Deity.Archer => "Archery",
+        Statue.Deity.Worker => "Building",
+        Statue.Deity.Knight => "Knights",
+        Statue.Deity.Farmer => "Scythe",
+        _ => null
+    };
 }
+
 public class ArchipelagoPauseUI : MonoBehaviour
 {
     private string host = "archipelago.gg:38281";
@@ -1733,6 +1647,7 @@ public class KeyHandler : MonoBehaviour
     private Managers _managers;
     private int _managerSearchCooldown = 0;
     private bool _loggedManagerSearchFailure;
+    private int _campaignCheckCooldown;
 
     private void Update()
     {
@@ -1745,108 +1660,31 @@ public class KeyHandler : MonoBehaviour
             TryFindManagers();
             return;
         }
-        HandInput();
+        WarnAboutWrongCampaign();
         if(Plugin.APconnected != PluginUI.UILogCanvas.gameObject.active)PluginUI.UILogCanvas.gameObject.SetActive(Plugin.APconnected);
     }
 
-    private void HandInput()
+    /// <summary>
+    /// Tells the player when the loaded campaign is not the one the slot was generated for.
+    /// </summary>
+    private void WarnAboutWrongCampaign()
     {
-        if (Input.GetKeyDown(KeyCode.Keypad0))
+        if (!Plugin.APconnected || _campaignCheckCooldown-- > 0) return;
+        _campaignCheckCooldown = 600;
+        try
         {
-
-            Plugin.Log.LogInfo("Butter Fingers");
-
-            // Get the Il2CppSystem.Type for Player
-            Il2CppSystem.Type PlayerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-
-            // Find all objects of that type
-            var cbObjects = UnityEngine.Object.FindObjectsOfType(PlayerType, true);
-            foreach (var obj in cbObjects)
-            {
-                // Convert from Il2CppSystem.Object to Player safely
-                var cb = Il2CppObjectPool.Get<Player>(obj.Pointer);
-                while (cb.wallet.Coins >= 1)
-                {
-                    for (int i = 0; i < cb.wallet.Coins; i++)
-                    {
-                        cb.TryDropCurrency(CurrencyType.Coins);
-                    }
-                    for (int i = 0; i < cb.wallet.Gems; i++)
-                    {
-                        cb.TryDropCurrency(CurrencyType.Gems);
-                    }
-                }
-            }
+            if (!APCampaign.IsWrongCampaignLoaded()) return;
         }
-        else if (Input.GetKeyDown(KeyCode.Keypad1))
+        catch (Exception ex)
         {
-            Plugin.Log.LogInfo("Curse of Midas");
-
-            // Get the Il2CppSystem.Type for Player
-            Il2CppSystem.Type PlayerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-
-            // Find all objects of that type
-            var cbObjects = UnityEngine.Object.FindObjectsOfType(PlayerType, true);
-            foreach (var obj in cbObjects)
-            {
-                // Convert from Il2CppSystem.Object to Player safely
-                var cb = Il2CppObjectPool.Get<Player>(obj.Pointer);
-                cb.wallet.AddCurrency(CurrencyType.Coins, 99);
-            }
+            Plugin.Log.LogWarning($"[AP] Could not read the loaded campaign: {ex.Message}");
+            return;
         }
-        else if (Input.GetKeyDown(KeyCode.Keypad2))
-        {
-
-            // Get the Il2CppSystem.Type for Player
-            Il2CppSystem.Type PlayerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-
-            // Find all objects of that type
-            var cbObjects = UnityEngine.Object.FindObjectsOfType(PlayerType, true);
-            foreach (var obj in cbObjects)
-            {
-
-                var cb = Il2CppObjectPool.Get<Player>(obj.Pointer);
-                if (!cb.gameObject) continue;
-                if (!cb.gameObject.GetComponent<Petrifiable>()) continue;
-                cb.gameObject.GetComponent<Petrifiable>().StartPetrify(1, 30);
-            }
-        }
-        else if (Input.GetKeyDown(KeyCode.Keypad3))
-        {
-            Plugin.Log.LogInfo("Lost Crown Debug");
-
-            // Get the Il2CppSystem.Type for Player
-            Il2CppSystem.Type PlayerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-
-            // Find all objects of that type
-            var cbObjects = UnityEngine.Object.FindObjectsOfType(PlayerType, true);
-            foreach (var obj in cbObjects)
-            {
-                // Convert from Il2CppSystem.Object to Player safely
-                var cb = Il2CppObjectPool.Get<Player>(obj.Pointer);
-                if (cb.hasCrown) cb.LoseCrownDebug();
-            }
-        }
-        else if (Input.GetKeyDown(KeyCode.Keypad4)) DeathLink();
-        else if (Input.GetKeyDown(KeyCode.Keypad5)) PluginUI.Logger.AddLog("Received Sword of Destiny!");
-        else if (Input.GetKeyDown(KeyCode.Keypad6)) PluginUI.Logger.ClearLogs();
+        const string message = "This is not the campaign your Archipelago slot was generated for.";
+        Plugin.Log.LogWarning($"[AP] {message}");
+        PluginUI.Logger?.AddLog(message);
     }
-    public void DeathLink()
-    {
-        Plugin.Log.LogInfo("Deaht Link test");
 
-        // Get the Il2CppSystem.Type for Player
-        Il2CppSystem.Type PlayerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-
-        // Find all objects of that type
-        var cbObjects = UnityEngine.Object.FindObjectsOfType(PlayerType, true);
-        foreach (var obj in cbObjects)
-        {
-            // Convert from Il2CppSystem.Object to Player safely
-            var cb = Il2CppObjectPool.Get<Player>(obj.Pointer);
-            cb.OnReceiveDamageHandler(1, gameObject, DamageSource.Fire);
-        }
-    }
     private void TryFindManagers()
     {
         if (_managerSearchCooldown > 0)
@@ -1864,7 +1702,7 @@ public class KeyHandler : MonoBehaviour
             _managerSearchCooldown = 100;
             if (!_loggedManagerSearchFailure)
             {
-                Plugin.Log.LogWarning($"[AP] Could not locate the game Managers object for keyboard shortcuts; retrying periodically. {ex.Message}");
+                Plugin.Log.LogWarning($"[AP] Could not locate the game Managers object; retrying periodically. {ex.Message}");
                 _loggedManagerSearchFailure = true;
             }
             return;

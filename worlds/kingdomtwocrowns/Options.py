@@ -2,6 +2,16 @@ from dataclasses import dataclass
 from Options import PerGameCommonOptions, Range, Toggle, Choice
 
 
+class Campaign(Choice):
+    """The campaign you will play. Only checks and items that exist in it are used, so start this campaign in-game."""
+    display_name = "Campaign"
+    option_europe = 0
+    option_shogun = 1
+    option_dead_lands = 2
+    option_norse_lands = 3
+    default = 0
+
+
 class PopulationChecks(Toggle):
     """Enable all resident population milestone checks."""
     display_name = "Resident Checks"
@@ -33,12 +43,12 @@ class FarmerChecks(Toggle):
     default = 1
 
 class PikemanChecks(Toggle):
-    """Enable all pikeman milestone checks."""
+    """Enable all pikeman milestone checks. Shogun and Norse Lands have no pikemen, so they never get these."""
     display_name = "Pikeman Checks"
     default = 1
 
 class CatapultChecks(Toggle):
-    """Enable all catapult milestone checks."""
+    """Enable the two catapult checks. Norse Lands has no catapults, so it never gets these."""
     display_name = "Catapult Checks"
     default = 1
 
@@ -46,6 +56,21 @@ class TreasuryChecks(Toggle):
     """Enable all castle treasury milestone checks."""
     display_name = "Castle Treasury Checks"
     default = 1
+
+class MaxPeopleMilestone(Range):
+    """The largest number of residents, archers, workers, farmers or pikemen a check can ask for.
+    Checks above it are not created. Recruiting takes roughly a minute per person."""
+    display_name = "Maximum People Milestone"
+    range_start = 5
+    range_end = 150
+    default = 50
+
+class MaxTreasuryMilestone(Range):
+    """The largest number of banked coins a castle treasury check can ask for. Checks above it are not created."""
+    display_name = "Maximum Castle Treasury Milestone"
+    range_start = 5
+    range_end = 150
+    default = 150
 
 class LighthouseChecks(Toggle):
     """Enable the per-island first lighthouse tier checks."""
@@ -63,17 +88,19 @@ class Goal(Choice):
     default = 0
 
 class GoalIslandCount(Range):
-    """Island count for custom liberation or lighthouse goals."""
+    """Island count for custom liberation or lighthouse goals. Capped at the number of islands in the campaign
+    (six in Norse Lands, five in the others)."""
     display_name = "Custom Goal Island Count"
     range_start = 1
-    range_end = 5
+    range_end = 6
     default = 5
 
 class GoalPortalCount(Range):
-    """Number of small (non-cliff) portals to destroy for the custom portal goal."""
+    """Number of small (non-cliff) portals to destroy for the custom portal goal. Capped at the number of portals in
+    the campaign (28 in Norse Lands, 23 in the others)."""
     display_name = "Custom Goal Small Portal Count"
     range_start = 1
-    range_end = 23
+    range_end = 28
     default = 23
 
 class DeathLinkMode(Choice):
@@ -92,15 +119,17 @@ class GoldPouchCount(Range):
     range_end = 34
     default = 10
 
-class GemPackCount(Range):
-    """Number of rare random 1-3 gem rewards in the item pool."""
-    display_name = "Gem Packs in Item Pool (Rare)"
+class ExtraGemPackCount(Range):
+    """Gem Packs (3 gems each) in the item pool on top of the 3 that are always there.
+    The first 3 cover every purchase as long as no gems are lost. Losing the crown also loses the gems you carry."""
+    display_name = "Extra Gem Packs in Item Pool"
     range_start = 0
-    range_end = 5
-    default = 1
+    range_end = 10
+    default = 2
 
 @dataclass
 class KingdomTwoCrownsOptions(PerGameCommonOptions):
+    campaign: Campaign
     population_checks: PopulationChecks
     archer_checks: ArcherChecks
     worker_checks: WorkerChecks
@@ -110,10 +139,12 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     pikeman_checks: PikemanChecks
     catapult_checks: CatapultChecks
     treasury_checks: TreasuryChecks
+    max_people_milestone: MaxPeopleMilestone
+    max_treasury_milestone: MaxTreasuryMilestone
     lighthouse_checks: LighthouseChecks
     goal: Goal
     goal_island_count: GoalIslandCount
     goal_portal_count: GoalPortalCount
     deathlink_mode: DeathLinkMode
     gold_pouch_count: GoldPouchCount
-    gem_pack_count: GemPackCount
+    extra_gem_pack_count: ExtraGemPackCount

@@ -8,8 +8,12 @@ Archipelago integration for **Kingdom Two Crowns**.
 
 - Kingdom Two Crowns **2.4.3**, Windows x64
 - Archipelago **0.6.8** (minimum version required by this APWorld)
-- Mod plugin **0.3.7**
-- APWorld **0.3.3**
+- Mod plugin **0.4.0**
+- APWorld **0.4.0**
+
+The plugin and the APWorld must both be 0.4.0. Games generated with an older APWorld need plugin 0.3.7.
+
+> **Not built yet:** the plugin DLL in this branch (`BepInEx/plugins/` and `K2CArchipelagoRandomizer.zip`) is still 0.3.7. Build 0.4.0 [from source](#build-from-source) before playing.
 - BepInEx **6.0.0-be.753**, Unity IL2CPP, Windows x64
 
 The tested base is BepInEx **6.0.0-be.753**. In our test installation, the game did not start with only the official files from that build. `PatchAK2C.zip` therefore provides the `core` and `patchers` folders from the working modpack setup; copying them over the corresponding game folders allows the game to start in that setup. This is not a standalone BepInEx installation: install the official `.753` archive first.
@@ -43,6 +47,16 @@ Extract its contents into the game folder containing `KingdomTwoCrowns.exe`. The
 3. Copy this repository's `BepInEx/plugins/ArchipelagoRandomizer` folder into the game's `BepInEx/plugins` folder.
 4. To generate a local Archipelago game, install `kingdomtwocrowns.apworld` in the Archipelago Launcher with **Install APWorld**. You can also double-click the `.apworld` file. See the [Archipelago setup guide](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). The `.apworld` is needed by the generator; the mod DLLs are needed in the game.
 5. Launch the game, enter the server address and port, slot name, and optional password in the in-game connection panel, then load the generated seed. The DeathLink mode is selected in the generated YAML.
+
+## Campaigns and options
+
+Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `dead_lands` or `norse_lands`. Only checks and items that exist in it are used, so start that same campaign in-game. The mod warns you if you load a different one, except that it cannot tell Europe and Shogun apart.
+
+- `max_people_milestone` (default 50) is the largest number of residents, archers, workers, farmers or pikemen a check can ask for. `max_treasury_milestone` does the same for banked coins.
+- Every game contains 3 Gem Packs of 3 gems. They cover the island gems running short, whatever order you buy things in. `extra_gem_pack_count` (default 2) adds spares, because losing the crown also loses the gems you carry.
+- In Norse Lands, Stone Technology is basic wood, Iron Technology is advanced wood, and Hermit Bakery is the Brewery hermit.
+
+Received coins and gems are given once per seed and slot. To replay a seed from a new save, remove its `ReceivedItems_...` line from `BepInEx/config/APKingdom2Crown.cfg`.
 
 ## DeathLink
 

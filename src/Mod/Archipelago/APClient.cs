@@ -12,6 +12,8 @@ namespace APKingdom2Crown.Archipelago
     public class APConnection
     {
         private static readonly ConcurrentQueue<long> PendingItems = new();
+        // How many of this session's items have been handled. The server resends every item on each connection.
+        private static int handledItems;
         private static readonly ConcurrentQueue<DeathLink> PendingDeathLinks = new();
 
         public ArchipelagoSession Session { get; private set; }
@@ -26,6 +28,8 @@ namespace APKingdom2Crown.Archipelago
                 {
                     Plugin.Log.LogInfo($"[AP] Opening a session for {slotName} at {address}.");
 
+                    PendingItems.Clear();
+                    handledItems = 0;
                     Session = ArchipelagoSessionFactory.CreateSession($"{address}");
                     Session.Socket.SocketClosed += SocketClosed;
                     Session.Socket.ErrorReceived += ErrorReceived;
@@ -48,6 +52,14 @@ namespace APKingdom2Crown.Archipelago
 
                 if (result is LoginSuccessful success)
                 {
+                    if (!success.SlotData.ContainsKey("campaign"))
+                    {
+                        Plugin.Log.LogError("[AP] This game was generated with an APWorld older than 0.4.0. Use plugin 0.3.7 for it.");
+                        await Session.Socket.DisconnectAsync();
+                        Session = null;
+                        return false;
+                    }
+
                     Plugin.ApplySlotData(success.SlotData);
                     ConfigureDeathLink(Plugin.DeathLinkMode);
                     Plugin.Log.LogInfo($"[AP] Connected as {success.Slot} in team {success.Team}");
@@ -142,10 +154,13 @@ namespace APKingdom2Crown.Archipelago
 
             while (PendingItems.TryPeek(out long itemId))
             {
-                if (!Plugin.ApplyReceivedItem(itemId))
+                // Unlocks are not saved, so they are applied again. Coins and gems must only be given once.
+                bool alreadyGiven = handledItems < APCheckTracker.ProcessedItemCount && Plugin.IsCurrencyItem(itemId);
+                if (!alreadyGiven && !Plugin.ApplyReceivedItem(itemId))
                     return;
 
                 PendingItems.TryDequeue(out _);
+                APCheckTracker.SaveProcessedItemCount(++handledItems);
             }
         }
 
