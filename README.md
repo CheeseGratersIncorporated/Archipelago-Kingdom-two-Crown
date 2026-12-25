@@ -63,7 +63,7 @@ Received coins and gems go into your bag once per seed and slot. To replay a see
 ## On screen
 
 - Archipelago chat, hints and your items appear at the bottom right for 15 seconds. Open the pause menu to see the latest ones again.
-- The top left shows how many people of each kind are on the current island, and the next number that sends a check. Press F7 to hide it, or change the key with `CountsKey` in `BepInEx/config/APKingdom2Crown.cfg`.
+- The top left shows how many people of each kind you have on all islands together, and the next number that sends a check. Islands you have left keep the count they had when you sailed away, until you return. Catapults and banked coins are for the current island only. Press F7 to hide it, or change the key with `CountsKey` in `BepInEx/config/APKingdom2Crown.cfg`.
 
 ## DeathLink
 

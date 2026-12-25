@@ -521,8 +521,11 @@ public static class APCheckTracker
         "_wasPromoted", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     private static int updateCounter;
     private static ProgressHelper progressHelper;
-    private static int[,] islandPeaks = new int[APCampaign.MaxIslands, Plugin.MilestoneFamilies.Length];
-    private static ConfigEntry<string> savedPeaks;
+    // The latest count on each island. An island keeps the count it had when the player left it.
+    private static readonly int[,] islandCounts = new int[APCampaign.MaxIslands, Plugin.MilestoneFamilies.Length];
+    private static ConfigEntry<string> savedCounts;
+    private static int lastCountedIsland = -1;
+    private static float nextCountSave;
     private static ConfigEntry<string> savedLocations;
     private static ConfigEntry<int> savedCurrencyCount;
     private static readonly HashSet<long> KnownCheckedLocationIds = new();
@@ -560,7 +563,8 @@ public static class APCheckTracker
         KnownCheckedLocationIds.Clear();
         LocationsBeingSent.Clear();
         PendingPortalChecks.Clear();
-        Array.Clear(islandPeaks, 0, islandPeaks.Length);
+        Array.Clear(islandCounts, 0, islandCounts.Length);
+        lastCountedIsland = -1;
         string seed = "unknown";
         try
         {
@@ -572,16 +576,16 @@ public static class APCheckTracker
 
         string safeKey = new string((seed + "_" + (Plugin.ConfigSlot?.Value ?? "Monarch"))
             .Where(char.IsLetterOrDigit).ToArray());
-        savedPeaks = Plugin.Instance.Config.Bind("AP Check Progress", "IslandPeaks_" + safeKey,
+        savedCounts = Plugin.Instance.Config.Bind("AP Check Progress", "IslandCounts_" + safeKey,
             "");
         savedLocations = Plugin.Instance.Config.Bind("AP Check Progress", "CheckedLocations_" + safeKey, "");
         savedCurrencyCount = Plugin.Instance.Config.Bind("AP Check Progress", "DeliveredCurrency_" + safeKey, 0);
         GemRefund.Load(safeKey);
         TreeTracker.Load(safeKey);
-        string[] values = savedPeaks.Value.Split(',');
-        for (int i = 0; i < islandPeaks.Length; i++)
+        string[] values = savedCounts.Value.Split(',');
+        for (int i = 0; i < islandCounts.Length; i++)
             if (i < values.Length && int.TryParse(values[i], out int value))
-                islandPeaks[i / Plugin.MilestoneFamilies.Length, i % Plugin.MilestoneFamilies.Length] = Math.Max(0, value);
+                islandCounts[i / Plugin.MilestoneFamilies.Length, i % Plugin.MilestoneFamilies.Length] = Math.Max(0, value);
         foreach (string value in savedLocations.Value.Split(','))
             if (long.TryParse(value, out long locationId) && locationId >= 0)
                 KnownCheckedLocationIds.Add(locationId);
@@ -594,6 +598,8 @@ public static class APCheckTracker
         if (++updateCounter % 15 != 0 || kingdom == null || Plugin.AP?.Session == null) return;
         int island = CurrentIslandIndex();
         if (island < 0) return;
+        // People come and go while an island is loading, being left or being closed.
+        if (Managers.Inst?.game?.state is not (Game.State.Playing or Game.State.NetworkClientPlaying)) return;
 
         int residents = (kingdom.Workers?.Count ?? 0) + (kingdom.Archers?.Count ?? 0)
                         + (kingdom.Knights?.Count ?? 0) + (kingdom.Farmers?.Count ?? 0)
@@ -618,35 +624,64 @@ public static class APCheckTracker
             GetStoredCoins(kingdom.banker),
             APCampaign.IsNorseLands ? CountShields() : 0
         };
+        lastCountedIsland = island;
         bool changed = false;
         for (int category = 0; category < current.Length; category++)
         {
-            if (current[category] <= islandPeaks[island, category]) continue;
-            islandPeaks[island, category] = current[category];
-            changed = true;
+            changed |= islandCounts[island, category] != current[category];
+            islandCounts[island, category] = current[category];
         }
-        if (changed) SaveProgress();
-        PluginUI.ShowCounts(current);
+        if (changed && Time.unscaledTime >= nextCountSave) SaveProgress();
+
+        // People are added up over every island. Catapults and banked coins belong to one island.
+        var totals = (int[])current.Clone();
+        for (int category = 0; category < totals.Length; category++)
+            if (Plugin.MilestoneFamilies[category] is not ("Catapults" or "Treasury"))
+                totals[category] = Enumerable.Range(0, APCampaign.MaxIslands).Sum(i => islandCounts[i, category]);
+        PluginUI.ShowCounts(totals);
         TreeTracker.SendChecks();
 
         for (int category = 0; category < Plugin.MilestoneFamilies.Length; category++)
-        {
-            int limit = Plugin.MilestoneLimits[category];
-            // Use the highest island peak. Adding island populations together
-            // makes returning to an island award milestones for residents who
-            // are no longer present there.
-            int totalPeak = 0;
-            for (int i = 0; i < APCampaign.MaxIslands; i++) totalPeak = Math.Max(totalPeak, islandPeaks[i, category]);
             foreach (int threshold in Plugin.MilestoneThresholds[category])
-                if (threshold <= limit && totalPeak >= threshold)
+                if (threshold <= Plugin.MilestoneLimits[category] && totals[category] >= threshold)
                     CompleteLocationIfNeeded($"{Plugin.MilestoneFamilies[category]} {threshold}");
-        }
 
         if (Plugin.LighthouseChecksEnabled && kingdom.lighthouse != null
             && kingdom.lighthouse.techAge != TechnologyAge.None)
         {
             CompleteLocationIfNeeded($"Island {island + 1} Lighthouse T1");
         }
+    }
+
+    /// <summary>
+    /// Takes the people aboard the boat off the island being left, since they are counted on the next one.
+    /// </summary>
+    public static void RemovePeopleAboard()
+    {
+        if (lastCountedIsland < 0) return;
+        var aboard = new int[Plugin.MilestoneFamilies.Length];
+        foreach (var obj in UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<Embarkee>()))
+        {
+            var person = Il2CppObjectPool.Get<Embarkee>(obj.Pointer);
+            if (!person.IsEmbarked || person.EmbarkableTarget?.SpawnOnDisembark != true) continue;
+
+            var knight = person.GetComponent<Knight>();
+            string family = person.GetComponent<Archer>() != null ? "Archers"
+                : person.GetComponent<Worker>() != null ? "Workers"
+                : knight != null ? (IsIronKnight(knight) ? "Iron Knights" : "Basic Knights")
+                : person.GetComponent<Farmer>() != null ? "Farmers"
+                : person.GetComponent<Pikeman>() != null ? "Pikemen"
+                : null;
+            if (family == null) continue;
+            aboard[Array.IndexOf(Plugin.MilestoneFamilies, family)]++;
+            aboard[Array.IndexOf(Plugin.MilestoneFamilies, "Residents")]++;
+            if (APCampaign.IsNorseLands && person.GetComponent<NpcShieldUser>()?.HasShield() == true)
+                aboard[Array.IndexOf(Plugin.MilestoneFamilies, "Shields")]++;
+        }
+        for (int category = 0; category < aboard.Length; category++)
+            islandCounts[lastCountedIsland, category] =
+                Math.Max(0, islandCounts[lastCountedIsland, category] - aboard[category]);
+        SaveProgress();
     }
 
     public static bool IsLocationChecked(int locationId)
@@ -731,6 +766,9 @@ public static class APCheckTracker
         return -1;
     }
 
+    private static bool IsIronKnight(Knight knight) =>
+        WasPromotedProperty != null && Convert.ToBoolean(WasPromotedProperty.GetValue(knight));
+
     private static int CountIronKnights(Kingdom kingdom)
     {
         if (kingdom.Knights == null || WasPromotedProperty == null) return 0;
@@ -746,7 +784,7 @@ public static class APCheckTracker
             try
             {
                 var knight = Il2CppObjectPool.Get<Knight>(rawKnight.Pointer);
-                if (knight != null && knight.gameObject.activeInHierarchy && Convert.ToBoolean(WasPromotedProperty.GetValue(knight))) count++;
+                if (knight != null && knight.gameObject.activeInHierarchy && IsIronKnight(knight)) count++;
             }
             catch { }
         }
@@ -776,13 +814,31 @@ public static class APCheckTracker
 
     private static void SaveProgress()
     {
-        if (savedPeaks == null) return;
-        var values = new List<string>(islandPeaks.Length);
+        if (savedCounts == null) return;
+        nextCountSave = Time.unscaledTime + 5f;
+        var values = new List<string>(islandCounts.Length);
         for (int island = 0; island < APCampaign.MaxIslands; island++)
             for (int category = 0; category < Plugin.MilestoneFamilies.Length; category++)
-                values.Add(islandPeaks[island, category].ToString());
-        savedPeaks.Value = string.Join(",", values);
+                values.Add(islandCounts[island, category].ToString());
+        savedCounts.Value = string.Join(",", values);
         Plugin.Instance.Config.Save();
+    }
+}
+
+[HarmonyPatch(typeof(CampaignSaveData), nameof(CampaignSaveData.PopulateCarryForward))]
+public static class SailAwayPatch
+{
+    static void Prefix()
+    {
+        if (!Plugin.APconnected) return;
+        try
+        {
+            APCheckTracker.RemovePeopleAboard();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogError($"[AP] Could not count the people on the boat: {ex}");
+        }
     }
 }
 
@@ -1436,7 +1492,7 @@ public static class PluginUI
         if (countsText != null && !countsVisible) countsText.transform.parent.gameObject.SetActive(false);
     }
 
-    /// <summary>Lists the current island's counts, in the order of Plugin.MilestoneFamilies, and the trees.</summary>
+    /// <summary>Lists the counts, in the order of Plugin.MilestoneFamilies, and the trees.</summary>
     public static void ShowCounts(int[] counts)
     {
         if (countsText == null || !countsVisible) return;
