@@ -19,6 +19,11 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Statues and mounts can be bought with gems before their "Use" item arrives. The item is still needed to use them.
 - Gems you were carrying when you lost the crown are returned in the next reign.
 - Coins and gems are no longer given again after reconnecting.
+- Received coins and gems go into your own bag. Before, solo games could put them in the unused second monarch's bag.
+- Archipelago chat, hints and your items are shown in-game.
+- People counts for the current island are shown on screen (F7 hides them).
+- Resident checks no longer count inactive peasants.
+- New checks for trees cut down (`tree_checks`, `max_trees_milestone`).
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
 
 ### 0.3.7
@@ -53,6 +58,11 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Nouvelles limites pour les paliers d’habitants et de trésorerie.
 - Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant.
 - Les pièces et les gemmes ne sont plus redonnées après une reconnexion.
+- Les pièces et les gemmes reçues vont dans ta propre bourse. Avant, en solo, elles pouvaient aller dans celle du second monarque inutilisé.
+- Le chat Archipelago, les indices et tes objets s’affichent en jeu.
+- Le nombre de personnes sur l’île actuelle s’affiche à l’écran (F7 pour le masquer).
+- Les checks d’habitants ne comptent plus les paysans inactifs.
+- Nouveaux checks pour les arbres abattus (`tree_checks`, `max_trees_milestone`).
 - Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
 - Nouveaux checks de Norse Lands pour le nombre de personnes portant un bouclier (`shield_checks`).
 - Compilé pour la version 2.5.4 du jeu, qui demande un BepInEx plus récent. Voir le README.

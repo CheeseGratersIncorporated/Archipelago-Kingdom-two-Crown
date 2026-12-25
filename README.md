@@ -55,9 +55,15 @@ Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `d
 - Every game contains 3 Gem Packs of 3 gems. They cover the island gems running short, whatever order you buy things in. `extra_gem_pack_count` (default 2) adds spares.
 - When you lose the crown while connected, the mod returns the gems you were carrying, had dropped, or had stolen on that island at the start of the next reign.
 - `shield_checks` (Norse Lands only) adds checks for the number of builders and archers carrying shields at once.
+- `tree_checks` adds checks for trees cut down, counted in total over every island and reign while connected. `max_trees_milestone` (default 100) is the largest number a check can ask for.
 - In Norse Lands, Stone Technology is basic wood, Iron Technology is advanced wood, and Hermit Bakery is the Brewery hermit.
 
-Received coins and gems are given once per seed and slot. To replay a seed from a new save, remove its `ReceivedItems_...` line from `BepInEx/config/APKingdom2Crown.cfg`.
+Received coins and gems go into your bag once per seed and slot. To replay a seed from a new save, close the game and remove its `DeliveredCurrency_...` line from `BepInEx/config/APKingdom2Crown.cfg`.
+
+## On screen
+
+- Archipelago chat, hints and your items appear at the bottom right for 15 seconds. Open the pause menu to see the latest ones again.
+- The top left shows how many people of each kind are on the current island, and the next number that sends a check. Press F7 to hide it, or change the key with `CountsKey` in `BepInEx/config/APKingdom2Crown.cfg`.
 
 ## DeathLink
 

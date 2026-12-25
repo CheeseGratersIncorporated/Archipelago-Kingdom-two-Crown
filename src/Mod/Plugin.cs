@@ -44,6 +44,7 @@ public class Plugin : BasePlugin
     public static ConfigEntry<string> ConfigHost;
     public static ConfigEntry<string> ConfigSlot;
     public static ConfigEntry<string> ConfigPassword;
+    public static ConfigEntry<KeyCode> ConfigCountsKey;
     internal static int DeathLinkMode;
     internal static bool ApplyingIncomingDeathLink;
     private static bool LocalDeathReported;
@@ -90,6 +91,9 @@ public class Plugin : BasePlugin
         ConfigPassword = Config.Bind("Archipelago", "Password", "",
             "Your Archipelago game password.");
 
+        ConfigCountsKey = Config.Bind("Display", "CountsKey", KeyCode.F7,
+            "Shows or hides the people counts on screen.");
+
         TouchTypes();
 
         ClassInjector.RegisterTypeInIl2Cpp<ProgressUpdateChecks>();
@@ -130,6 +134,8 @@ public class Plugin : BasePlugin
         };
         for (int i = 0; i < optionKeys.Length; i++)
             MilestoneLimits[i] = ReadSlotInt(slotData, optionKeys[i], 0);
+
+        TreeTracker.Limit = ReadSlotInt(slotData, "tree_checks", 0);
 
         GoalMode = ReadSlotInt(slotData, "goal", 0);
         GoalIslandCount = ReadSlotInt(slotData, "goal_island_count", 5);
@@ -220,42 +226,56 @@ public class Plugin : BasePlugin
 
     internal static bool IsCurrencyItem(long itemId) => itemId is 755300 or 755301 or 755303;
 
-    internal static bool ApplyReceivedItem(long itemId)
+    internal static void ApplyUnlockItem(long itemId)
     {
-        if (itemId == 755300)
-            return GiveCurrency(CurrencyType.Coins, UnityEngine.Random.Range(5, 11));
-        if (itemId == 755301)
-            return GiveCurrency(CurrencyType.Gems, 3);
-        if (itemId == 755303)
-            return GiveCurrency(CurrencyType.Coins, 1);
-
         if (itemId >= int.MinValue && itemId <= int.MaxValue)
             APItemRegistry.CollectItem((int)itemId);
         else
             Log.LogWarning($"[AP] Ignored item with out-of-range ID {itemId}.");
-
-        return true;
     }
+
+    /// <summary>Returns false when nobody can receive it yet, so the item stays queued.</summary>
+    internal static bool GiveCurrencyItem(long itemId) => itemId switch
+    {
+        755300 => GiveCurrency(CurrencyType.Coins, UnityEngine.Random.Range(5, 11)),
+        755301 => GiveCurrency(CurrencyType.Gems, 3),
+        _ => GiveCurrency(CurrencyType.Coins, 1)
+    };
 
     private static bool GiveCurrency(CurrencyType currency, int amount)
     {
-        var playerType = Il2CppSystem.Type.GetType("Player, Assembly-CSharp");
-        if (playerType == null) return false;
+        var wallet = LocalWallet();
+        if (wallet == null) return false;
 
-        var players = UnityEngine.Object.FindObjectsOfType(playerType, true);
-        if (players == null || players.Length == 0) return false;
+        int before = wallet.GetCurrency(currency);
+        wallet.AddCurrency(currency, amount);
+        int after = wallet.GetCurrency(currency);
+        if (after <= before) return false;
 
-        foreach (var obj in players)
-        {
-            if (obj == null) continue;
-            var player = Il2CppObjectPool.Get<Player>(obj.Pointer);
-            if (player?.wallet == null) continue;
-            player.wallet.AddCurrency(currency, amount);
-            Log.LogInfo($"[AP] Granted {amount} {currency} to the local player.");
-            return true;
-        }
+        string name = currency == CurrencyType.Gems ? "gem" : "coin";
+        Log.LogInfo($"[AP] Added {amount} {name}(s) to the bag ({before} to {after}).");
+        PluginUI.Logger?.AddLog($"Received {amount} {name}{(amount == 1 ? "" : "s")}.");
+        return true;
+    }
 
-        return false;
+    /// <summary>
+    /// The bag of the monarch played on this computer, or null while no game is being played. The second monarch
+    /// always exists, switched off, in solo games, so searching the scene for a Player can find the wrong one.
+    /// </summary>
+    internal static Wallet LocalWallet()
+    {
+        var managers = Managers.Inst;
+        var campaign = CampaignSaveData.current;
+        if (managers == null || managers.game == null || managers.kingdom == null || campaign == null
+            || ChallengeData.Current != null || APCampaign.IsWrongCampaignLoaded()) return null;
+
+        if (!NetworkBigBoss.HasWorldAuth)
+            return managers.game.state == Game.State.NetworkClientPlaying ? managers.kingdom.playerTwo?.wallet : null;
+
+        // The game sets lastPlayedReign right after it has filled or emptied the bag for the loaded island.
+        if (managers.game.state != Game.State.Playing
+            || campaign.CurrentIsland?.lastPlayedReign != campaign.reign) return null;
+        return managers.kingdom.playerOne?.wallet;
     }
 
     public static void TouchTypes()
@@ -504,7 +524,7 @@ public static class APCheckTracker
     private static int[,] islandPeaks = new int[APCampaign.MaxIslands, Plugin.MilestoneFamilies.Length];
     private static ConfigEntry<string> savedPeaks;
     private static ConfigEntry<string> savedLocations;
-    private static ConfigEntry<int> savedItemCount;
+    private static ConfigEntry<int> savedCurrencyCount;
     private static readonly HashSet<long> KnownCheckedLocationIds = new();
     private static readonly HashSet<long> LocationsBeingSent = new();
     private static readonly List<(string sceneName, int island, float dueAt)> PendingPortalChecks = new();
@@ -555,8 +575,9 @@ public static class APCheckTracker
         savedPeaks = Plugin.Instance.Config.Bind("AP Check Progress", "IslandPeaks_" + safeKey,
             "");
         savedLocations = Plugin.Instance.Config.Bind("AP Check Progress", "CheckedLocations_" + safeKey, "");
-        savedItemCount = Plugin.Instance.Config.Bind("AP Check Progress", "ReceivedItems_" + safeKey, 0);
+        savedCurrencyCount = Plugin.Instance.Config.Bind("AP Check Progress", "DeliveredCurrency_" + safeKey, 0);
         GemRefund.Load(safeKey);
+        TreeTracker.Load(safeKey);
         string[] values = savedPeaks.Value.Split(',');
         for (int i = 0; i < islandPeaks.Length; i++)
             if (i < values.Length && int.TryParse(values[i], out int value))
@@ -577,23 +598,11 @@ public static class APCheckTracker
         int residents = (kingdom.Workers?.Count ?? 0) + (kingdom.Archers?.Count ?? 0)
                         + (kingdom.Knights?.Count ?? 0) + (kingdom.Farmers?.Count ?? 0)
                         + (kingdom.Pikemen?.Count ?? 0) + (kingdom.Berserkers?.Count ?? 0);
-        var peasantType = Il2CppSystem.Type.GetType("Peasant, Assembly-CSharp");
-        if (peasantType != null)
-        {
-            var peasants = UnityEngine.Object.FindObjectsOfType(peasantType, true);
-            int currentScene = kingdom.gameObject.scene.handle;
-            if (peasants != null)
-                for (int i = 0; i < peasants.Length; i++)
-                {
-                    try
-                    {
-                        var peasant = Il2CppObjectPool.Get<Component>(peasants[i].Pointer);
-                        if (peasant != null && peasant.gameObject.scene.handle == currentScene)
-                            residents++;
-                    }
-                    catch { }
-                }
-        }
+        // Inactive peasants are spares in the game's object pool, not residents.
+        int currentScene = kingdom.gameObject.scene.handle;
+        foreach (var obj in UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<Peasant>()))
+            if (obj != null && Il2CppObjectPool.Get<Component>(obj.Pointer).gameObject.scene.handle == currentScene)
+                residents++;
         int ironKnights = CountIronKnights(kingdom);
         int allKnights = kingdom.Knights?.Count ?? 0;
         int[] current =
@@ -617,6 +626,8 @@ public static class APCheckTracker
             changed = true;
         }
         if (changed) SaveProgress();
+        PluginUI.ShowCounts(current);
+        TreeTracker.SendChecks();
 
         for (int category = 0; category < Plugin.MilestoneFamilies.Length; category++)
         {
@@ -697,14 +708,14 @@ public static class APCheckTracker
     }
 
     /// <summary>
-    /// How many received items this slot has already been given, so that reconnecting does not repeat coins and gems.
+    /// How many coin and gem items this slot has already been given, so that reconnecting does not repeat them.
     /// </summary>
-    public static int ProcessedItemCount => savedItemCount?.Value ?? 0;
+    public static int DeliveredCurrencyCount => savedCurrencyCount?.Value ?? 0;
 
-    public static void SaveProcessedItemCount(int count)
+    public static void SaveDeliveredCurrencyCount(int count)
     {
-        if (savedItemCount == null || count <= savedItemCount.Value) return;
-        savedItemCount.Value = count;
+        if (savedCurrencyCount == null || count <= savedCurrencyCount.Value) return;
+        savedCurrencyCount.Value = count;
         Plugin.Instance.Config.Save();
     }
 
@@ -735,7 +746,7 @@ public static class APCheckTracker
             try
             {
                 var knight = Il2CppObjectPool.Get<Knight>(rawKnight.Pointer);
-                if (knight != null && Convert.ToBoolean(WasPromotedProperty.GetValue(knight))) count++;
+                if (knight != null && knight.gameObject.activeInHierarchy && Convert.ToBoolean(WasPromotedProperty.GetValue(knight))) count++;
             }
             catch { }
         }
@@ -772,6 +783,44 @@ public static class APCheckTracker
                 values.Add(islandPeaks[island, category].ToString());
         savedPeaks.Value = string.Join(",", values);
         Plugin.Instance.Config.Save();
+    }
+}
+
+/// <summary>Counts trees felled while connected, over every island and reign of this seed.</summary>
+[HarmonyPatch(typeof(WorkableTree), "CollapseTree")]
+public static class TreeTracker
+{
+    internal static readonly int[] Thresholds = { 10, 25, 50, 75, 100, 150, 200, 250, 300, 400 };
+    // The highest threshold in use; 0 means tree checks are off.
+    internal static int Limit;
+    private static ConfigEntry<int> saved;
+
+    public static int Count => saved?.Value ?? 0;
+
+    public static void Load(string safeKey) =>
+        saved = Plugin.Instance.Config.Bind("AP Check Progress", "TreesCut_" + safeKey, 0);
+
+    static void Postfix()
+    {
+        if (!Plugin.APconnected || saved == null) return;
+        try
+        {
+            if (ChallengeData.Current != null || APCampaign.IsWrongCampaignLoaded()) return;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[AP] Could not count a felled tree: {ex.Message}");
+            return;
+        }
+        saved.Value++;
+        Plugin.Instance.Config.Save();
+    }
+
+    public static void SendChecks()
+    {
+        foreach (int threshold in Thresholds)
+            if (threshold <= Limit && Count >= threshold)
+                APCheckTracker.CompleteLocationIfNeeded($"Trees {threshold}");
     }
 }
 
@@ -966,15 +1015,9 @@ public static class GemRefund
         if (owed.gems <= 0) return;
         try
         {
-            var campaign = CampaignSaveData.current;
-            if (campaign == null || !NetworkBigBoss.HasWorldAuth || ChallengeData.Current != null
-                || APCampaign.IsWrongCampaignLoaded()) return;
-            // The game sets lastPlayedReign right after it has emptied the bag for the new reign.
-            if (campaign.reign <= owed.reign || campaign.CurrentIsland?.lastPlayedReign != campaign.reign) return;
-
-            var managers = Managers.Inst;
-            var wallet = managers?.kingdom?.playerOne?.wallet;
-            if (wallet == null || managers.game.state != Game.State.Playing) return;
+            if (!NetworkBigBoss.HasWorldAuth || CampaignSaveData.current?.reign <= owed.reign) return;
+            var wallet = Plugin.LocalWallet();
+            if (wallet == null) return;
 
             wallet.AddCurrency(CurrencyType.Gems, owed.gems);
             Owed = (0, 0);
@@ -1201,6 +1244,9 @@ public static class APIDsRegisterClass
                 APIDRegistry.AddNew($"{Plugin.MilestoneFamilies[family]} {threshold}", milestoneId++);
         }
 
+        for (int i = 0; i < TreeTracker.Thresholds.Length; i++)
+            APIDRegistry.AddNew($"Trees {TreeTracker.Thresholds[i]}", 755360 + i);
+
         // --- Island 3 ---                     
         APIDRegistry.AddNew("Island 3 Liberation", 755117);                     //Location
         APIDRegistry.AddNew("Progressive Coin Chest 6", 755118);                //Location  1   
@@ -1304,6 +1350,8 @@ public static class PluginUI
     public static Canvas UILogCanvas;
     public static TMP_FontAsset KingdomTMPFont;
     public static InGameLogger Logger;
+    private static TMP_Text countsText;
+    private static bool countsVisible = true;
 
     public static void SetupUI()
     {
@@ -1313,7 +1361,10 @@ public static class PluginUI
             GameObject canvasGO = new GameObject("AP_UI_Canvas");
             UILogCanvas = canvasGO.AddComponent<Canvas>();
             UILogCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvasGO.AddComponent<CanvasScaler>();
+            var scaler = canvasGO.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
             canvasGO.AddComponent<GraphicRaycaster>();
             UnityEngine.Object.DontDestroyOnLoad(canvasGO);
         }
@@ -1341,6 +1392,74 @@ public static class PluginUI
             go.transform.SetParent(UILogCanvas.transform, false);
             Logger = go.AddComponent<InGameLogger>();
         }
+
+        countsText = CreateTextPanel("APCounts", new Vector2(0f, 1f), 300f, 40f, TextAlignmentOptions.TopLeft);
+        countsText.transform.parent.gameObject.SetActive(false);
+    }
+
+    /// <summary>Creates a dark box with text in the given corner of the screen; the box is the text's parent.</summary>
+    public static TMP_Text CreateTextPanel(string name, Vector2 corner, float width, float height,
+        TextAlignmentOptions alignment)
+    {
+        var panelObject = new GameObject(name + "Panel");
+        panelObject.transform.SetParent(UILogCanvas.transform, false);
+        var panel = panelObject.AddComponent<RectTransform>();
+        panel.anchorMin = panel.anchorMax = panel.pivot = corner;
+        panel.anchoredPosition = new Vector2(corner.x > 0.5f ? -10f : 10f, corner.y > 0.5f ? -10f : 10f);
+        panel.sizeDelta = new Vector2(width, height);
+        var background = panelObject.AddComponent<Image>();
+        background.color = new Color(0f, 0f, 0f, 0.5f);
+        background.raycastTarget = false;
+
+        var textObject = new GameObject(name + "Text");
+        textObject.transform.SetParent(panelObject.transform, false);
+        var text = textObject.AddComponent<TextMeshProUGUI>();
+        if (KingdomTMPFont != null) text.font = KingdomTMPFont;
+        text.color = new Color32(0xff, 0xf2, 0xdb, 255);
+        text.enableWordWrapping = true;
+        text.richText = false;
+        text.alignment = alignment;
+        text.fontSize = 20;
+        text.raycastTarget = false;
+
+        var textRect = text.GetComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = new Vector2(8f, 6f);
+        textRect.offsetMax = new Vector2(-8f, -6f);
+        return text;
+    }
+
+    public static void ToggleCounts()
+    {
+        countsVisible = !countsVisible;
+        if (countsText != null && !countsVisible) countsText.transform.parent.gameObject.SetActive(false);
+    }
+
+    /// <summary>Lists the current island's counts, in the order of Plugin.MilestoneFamilies, and the trees.</summary>
+    public static void ShowCounts(int[] counts)
+    {
+        if (countsText == null || !countsVisible) return;
+        var lines = new List<string>();
+        for (int i = 0; i < counts.Length; i++)
+            AddCount(lines, Plugin.MilestoneFamilies[i], counts[i], Plugin.MilestoneThresholds[i],
+                Plugin.MilestoneLimits[i]);
+        AddCount(lines, "Trees", TreeTracker.Count, TreeTracker.Thresholds, TreeTracker.Limit);
+
+        string content = string.Join("\n", lines);
+        var panel = countsText.transform.parent.GetComponent<RectTransform>();
+        if (!panel.gameObject.activeSelf) panel.gameObject.SetActive(true);
+        if (countsText.text == content) return;
+        countsText.text = content;
+        panel.sizeDelta = new Vector2(panel.sizeDelta.x, countsText.GetPreferredValues(content).y + 12f);
+    }
+
+    private static void AddCount(List<string> lines, string family, int count, int[] thresholds, int limit)
+    {
+        if (limit == 0 && count == 0) return;
+        int next = thresholds.FirstOrDefault(threshold => threshold <= limit
+            && !APCheckTracker.IsLocationRecorded(APIDRegistry.Get($"{family} {threshold}")));
+        lines.Add(next > 0 ? $"{family}: {count} (next {next})" : $"{family}: {count}");
     }
 }
 
@@ -1503,6 +1622,8 @@ public class ArchipelagoPauseUI : MonoBehaviour
     private GameObject connectionCanvasObject;
     private bool connecting;
 
+    internal static bool IsOpen { get; private set; }
+
     private void Awake()
     {
         host = Plugin.ConfigHost.Value;
@@ -1556,12 +1677,14 @@ public class ArchipelagoPauseUI : MonoBehaviour
 
     private void OnEnable()
     {
+        IsOpen = true;
         if (connectionCanvasObject != null)
             connectionCanvasObject.SetActive(true);
     }
 
     private void OnDisable()
     {
+        IsOpen = false;
         if (connectionCanvasObject != null)
             connectionCanvasObject.SetActive(false);
     }
@@ -1732,95 +1855,40 @@ public class ArchipelagoPauseUI : MonoBehaviour
         }
     }
 }
+/// <summary>Archipelago messages. The box hides after a while and comes back in the pause menu.</summary>
 public class InGameLogger : MonoBehaviour
 {
-    private TMP_Text tmp;
-    private RectTransform panel;
+    private const float Width = 520f;
+    private const float Height = 230f;
+    private const float SecondsShown = 15f;
+
+    private TMP_Text text;
     private readonly Queue<string> logs = new Queue<string>();
-    private const int MaxLogs = 5;
-
-    // Target size in pixels at 1920x1080 reference resolution
-    private const float RefWidth = 1920f;
-    private const float RefHeight = 1080f;
-    private const float RefX = 1576f;
-    private const float RefY = 0f;
-    private const float RefW = 344f;
-    private const float RefH = 160f;
-
-    public Canvas canvas;
+    private float hideAt;
 
     private void Awake()
     {
-        canvas = PluginUI.UILogCanvas;
-        if (canvas == null)
-        {
-            var canvasGO = new GameObject("APInGameCanvas");
-            canvas = canvasGO.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvasGO.AddComponent<CanvasScaler>();
-            canvasGO.AddComponent<GraphicRaycaster>();
-        }
-
-        // Create Panel
-        var panelGO = new GameObject("APLogPanel");
-        panelGO.transform.SetParent(canvas.transform);
-        panel = panelGO.AddComponent<RectTransform>();
-
-        // Anchor bottom-right
-        panel.anchorMin = new Vector2(0, 0);
-        panel.anchorMax = new Vector2(0, 0);
-        panel.pivot = new Vector2(0, 0);
-
-        // Scale to screen size
-        float scaleX = Screen.width / RefWidth;
-        float scaleY = Screen.height / RefHeight;
-
-        panel.anchoredPosition = new Vector2(RefX * scaleX, RefY * scaleY);
-        panel.sizeDelta = new Vector2(RefW * scaleX, RefH * scaleY);
-
-        // Background (optional)
-        var img = panelGO.AddComponent<Image>();
-        img.color = new Color(0f, 0f, 0f, 0.5f); // semi-transparent black
-
-        // Create TMP text
-        var textGO = new GameObject("APLogText");
-        textGO.transform.SetParent(panelGO.transform);
-        tmp = textGO.AddComponent<TextMeshProUGUI>();
-        tmp.font = PluginUI.KingdomTMPFont; // Ensure font is loaded
-        tmp.color = new Color32(0xff, 0xf2, 0xdb, 255);
-        tmp.enableWordWrapping = true;
-        tmp.alignment = TextAlignmentOptions.TopLeft;
-        tmp.fontSize = 24;
-        tmp.outlineWidth = 0.2f;
-        tmp.outlineColor = Color.black;
-
-        var textRT = tmp.GetComponent<RectTransform>();
-        textRT.anchorMin = new Vector2(0, 0);
-        textRT.anchorMax = new Vector2(1, 1);
-        textRT.offsetMin = new Vector2(5, 5);
-        textRT.offsetMax = new Vector2(-5, -5);
+        text = PluginUI.CreateTextPanel("APLog", new Vector2(1f, 0f), Width, Height, TextAlignmentOptions.BottomLeft);
+        text.transform.parent.gameObject.SetActive(false);
     }
 
-    public void AddLog(string text)
+    private void Update()
     {
-
-        if (tmp == null) return;
-
-        logs.Enqueue(text);
-        if (logs.Count > MaxLogs) logs.Dequeue();
-
-        tmp.text = "";
-        foreach (var log in logs)
-        {
-            tmp.text += $"• {log}\n";
-        }
+        if (text == null) return;
+        bool show = logs.Count > 0 && (ArchipelagoPauseUI.IsOpen || Time.unscaledTime < hideAt);
+        var panel = text.transform.parent.gameObject;
+        if (panel.activeSelf != show) panel.SetActive(show);
     }
 
-    public void ClearLogs()
+    public void AddLog(string message)
     {
-        logs.Clear();
-        if (tmp != null)
-            tmp.text = "";
+        if (text == null) return;
+        logs.Enqueue(message);
+        // Drop the oldest messages once the box is full.
+        while (logs.Count > 1 && text.GetPreferredValues(string.Join("\n", logs), Width - 16f, 0f).y > Height - 12f)
+            logs.Dequeue();
+        text.text = string.Join("\n", logs);
+        hideAt = Time.unscaledTime + SecondsShown;
     }
 }
 
@@ -1836,6 +1904,8 @@ public class KeyHandler : MonoBehaviour
         APCheckTracker.ProcessPendingPortalChecks();
         Archipelago.APConnection.ProcessPendingItems();
         Archipelago.APConnection.ProcessPendingDeathLinks();
+        Archipelago.APConnection.ShowPendingMessages();
+        if (Input.GetKeyDown(Plugin.ConfigCountsKey.Value)) PluginUI.ToggleCounts();
 
         if (_managers == null)
         {

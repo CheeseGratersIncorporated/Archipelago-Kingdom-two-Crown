@@ -44,6 +44,12 @@ Utilise [BepInEx 6.0.0-be.793 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/
 3. Pour générer une partie Archipelago en local, installe `kingdomtwocrowns.apworld` dans l’Archipelago Launcher avec **Install APWorld**. Tu peux aussi double-cliquer sur le fichier `.apworld`. Consulte le [guide de configuration Archipelago](https://archipelago.gg/tutorial/Archipelago/setup_en#playing-with-custom-worlds). Le fichier `.apworld` sert au générateur ; les DLL du mod doivent être dans le jeu.
 4. Lance le jeu, saisis l’adresse et le port du serveur, le nom du slot et le mot de passe éventuel dans le panneau de connexion, puis charge la graine générée. Le mode DeathLink se choisit dans le YAML généré.
 
+## À l’écran
+
+- Le chat Archipelago, les indices et tes objets s’affichent en bas à droite pendant 15 secondes. Ouvre le menu pause pour revoir les derniers.
+- En haut à gauche s’affichent le nombre de personnes de chaque type sur l’île actuelle et le prochain nombre qui envoie un check. Appuie sur F7 pour le masquer, ou change la touche avec `CountsKey` dans `BepInEx/config/APKingdom2Crown.cfg`.
+- L’option `tree_checks` ajoute des checks pour les arbres abattus, comptés au total sur toutes les îles et tous les règnes. `max_trees_milestone` (100 par défaut) fixe le plus grand nombre demandé.
+
 ## DeathLink
 
 Choisis un mode dans le YAML : **Désactivé**, **DeathLink** (perdre toutes les pièces transportées quand un joueur lié meurt), **DeathLink Hard** (perdre la couronne) ou **DeathLink Extreme** (subir des dégâts mortels). Si DeathLink est activé, la mort réelle du monarque local est également signalée à Archipelago. Le panneau de connexion ne remplace pas le choix du YAML.

@@ -2,6 +2,7 @@ using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.BounceFeatures.DeathLink;
 using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.Helpers;
+using Archipelago.MultiClient.Net.MessageLog.Messages;
 using System;
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
@@ -12,8 +13,11 @@ namespace APKingdom2Crown.Archipelago
     public class APConnection
     {
         private static readonly ConcurrentQueue<long> PendingItems = new();
-        // How many of this session's items have been handled. The server resends every item on each connection.
-        private static int handledItems;
+        private static readonly ConcurrentQueue<long> PendingCurrency = new();
+        private static readonly ConcurrentQueue<string> PendingMessages = new();
+        // How many of this session's coin and gem items have been handled. The server resends every item on each connection.
+        private static int handledCurrency;
+        private static int currencyCooldown;
         private static readonly ConcurrentQueue<DeathLink> PendingDeathLinks = new();
 
         public ArchipelagoSession Session { get; private set; }
@@ -29,12 +33,14 @@ namespace APKingdom2Crown.Archipelago
                     Plugin.Log.LogInfo($"[AP] Opening a session for {slotName} at {address}.");
 
                     PendingItems.Clear();
-                    handledItems = 0;
+                    PendingCurrency.Clear();
+                    handledCurrency = 0;
                     Session = ArchipelagoSessionFactory.CreateSession($"{address}");
                     Session.Socket.SocketClosed += SocketClosed;
                     Session.Socket.ErrorReceived += ErrorReceived;
                     Session.Items.ItemReceived += OnItemReceived;
                     Session.Socket.PacketReceived += OnPacktRevieved;
+                    Session.MessageLog.OnMessageReceived += OnMessageReceived;
 
                     Plugin.Log.LogInfo($"Caugh a Session = {Session != null}");
                 }
@@ -44,7 +50,7 @@ namespace APKingdom2Crown.Archipelago
                     slotName,
                     ItemsHandlingFlags.AllItems,
                     new Version("0.6.8"),
-                    new string[] { "NoText" },
+                    Array.Empty<string>(),
                     null,
                     password,
                     true
@@ -148,19 +154,46 @@ namespace APKingdom2Crown.Archipelago
             }
         }
 
+        /// <summary>Runs on the network thread, so the text waits here for ShowPendingMessages.</summary>
+        private static void OnMessageReceived(LogMessage message)
+        {
+            if (message is TutorialLogMessage or TagsChangedLogMessage) return;
+            if (message is ItemSendLogMessage { IsRelatedToActivePlayer: false }) return;
+            PendingMessages.Enqueue(message.ToString());
+        }
+
+        public static void ShowPendingMessages()
+        {
+            if (PluginUI.Logger == null) return;
+            while (PendingMessages.TryDequeue(out string message))
+                PluginUI.Logger.AddLog(message);
+        }
+
         public static void ProcessPendingItems()
         {
             if (!Plugin.APconnected) return;
 
-            while (PendingItems.TryPeek(out long itemId))
+            while (PendingItems.TryDequeue(out long itemId))
             {
                 // Unlocks are not saved, so they are applied again. Coins and gems must only be given once.
-                bool alreadyGiven = handledItems < APCheckTracker.ProcessedItemCount && Plugin.IsCurrencyItem(itemId);
-                if (!alreadyGiven && !Plugin.ApplyReceivedItem(itemId))
-                    return;
+                if (!Plugin.IsCurrencyItem(itemId))
+                    Plugin.ApplyUnlockItem(itemId);
+                else if (++handledCurrency > APCheckTracker.DeliveredCurrencyCount)
+                    PendingCurrency.Enqueue(itemId);
+            }
 
-                PendingItems.TryDequeue(out _);
-                APCheckTracker.SaveProcessedItemCount(++handledItems);
+            if (PendingCurrency.IsEmpty || currencyCooldown-- > 0) return;
+            currencyCooldown = 30;
+            try
+            {
+                if (!PendingCurrency.TryPeek(out long currencyId) || !Plugin.GiveCurrencyItem(currencyId)) return;
+                PendingCurrency.TryDequeue(out _);
+                APCheckTracker.SaveDeliveredCurrencyCount(APCheckTracker.DeliveredCurrencyCount + 1);
+            }
+            catch (Exception ex)
+            {
+                currencyCooldown = 600;
+                Plugin.Log.LogError($"[AP] Could not give coins or gems yet: {ex}");
             }
         }
 

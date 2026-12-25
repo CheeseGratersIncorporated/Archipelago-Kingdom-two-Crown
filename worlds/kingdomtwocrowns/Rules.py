@@ -71,6 +71,13 @@ class KTCRules:
             return self.town_hall if threshold < 80 else self.keep
         if family == "Farmers":
             return self.town_hall if threshold < 50 else self.stone_fort
+        if family == "Trees":
+            # Cutting only needs builders, but reaching this many trees means holding more ground on more islands.
+            if threshold <= 25:
+                return free
+            if threshold <= 100:
+                return self.town_hall
+            return self.keep if threshold <= 200 else self.iron_keep
         if threshold <= 20:
             # Shield shops come with the town hall.
             return self.town_hall if family == "Shields" else free

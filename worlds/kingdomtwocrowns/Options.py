@@ -63,6 +63,11 @@ class ShieldChecks(Toggle):
     display_name = "Shield Checks"
     default = 1
 
+class TreeChecks(Toggle):
+    """Enable milestone checks for trees cut down. Trees are counted in total, over every island and reign."""
+    display_name = "Tree Checks"
+    default = 1
+
 class MaxPeopleMilestone(Range):
     """The largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for.
     Checks above it are not created. Recruiting takes roughly a minute per person."""
@@ -77,6 +82,13 @@ class MaxTreasuryMilestone(Range):
     range_start = 5
     range_end = 150
     default = 150
+
+class MaxTreesMilestone(Range):
+    """The largest number of cut trees a check can ask for. Checks above it are not created."""
+    display_name = "Maximum Trees Milestone"
+    range_start = 10
+    range_end = 400
+    default = 100
 
 class LighthouseChecks(Toggle):
     """Enable the per-island first lighthouse tier checks."""
@@ -147,8 +159,10 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     catapult_checks: CatapultChecks
     treasury_checks: TreasuryChecks
     shield_checks: ShieldChecks
+    tree_checks: TreeChecks
     max_people_milestone: MaxPeopleMilestone
     max_treasury_milestone: MaxTreasuryMilestone
+    max_trees_milestone: MaxTreesMilestone
     lighthouse_checks: LighthouseChecks
     goal: Goal
     goal_island_count: GoalIslandCount

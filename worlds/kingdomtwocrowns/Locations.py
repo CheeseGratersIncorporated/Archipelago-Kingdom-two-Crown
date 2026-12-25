@@ -9,8 +9,8 @@ class KTCLocation(Location):
     game: str = "Kingdom Two Crowns"
 
 
-# IDs 755180-755270 are reserved for the first nine milestone families, and 755340-755353 for Shields.
-# Keep this order synchronized with Plugin.MilestoneFamilies in the mod. IDs are assigned by position,
+# IDs 755180-755270 are reserved for the first nine milestone families, 755340-755353 for Shields and
+# 755360-755369 for Trees. Keep this order synchronized with Plugin.MilestoneFamilies and TreeTracker in the mod. IDs are assigned by position,
 # so the catapult thresholds that cannot be reached stay here and are skipped below.
 MILESTONES = {
     "Residents": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
@@ -23,6 +23,8 @@ MILESTONES = {
     "Catapults": [1, 2, 4, 6, 10],
     "Treasury": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
     "Shields": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
+    # Trees felled in total, over every island and reign.
+    "Trees": [10, 25, 50, 75, 100, 150, 200, 250, 300, 400],
 }
 MILESTONE_OPTIONS = {
     "Residents": "population_checks",
@@ -35,6 +37,7 @@ MILESTONE_OPTIONS = {
     "Catapults": "catapult_checks",
     "Treasury": "treasury_checks",
     "Shields": "shield_checks",
+    "Trees": "tree_checks",
 }
 PEOPLE_FAMILIES = {"Residents", "Archers", "Workers", "Farmers", "Pikemen", "Shields"}
 KNIGHT_FAMILIES = {"Basic Knights", "Iron Knights"}
@@ -129,12 +132,15 @@ for _family, _thresholds in MILESTONES.items():
     if _family == "Shields":
         assert _next_id == 755270
         _next_id = 755339
+    elif _family == "Trees":
+        assert _next_id == 755353
+        _next_id = 755359
     for _threshold in _thresholds:
         _next_id += 1
         if _family == "Catapults" and _threshold > MAX_CATAPULTS:
             continue
         location_table[f"{_family} {_threshold}"] = _next_id
-assert _next_id == 755353
+assert _next_id == 755369
 
 
 def enabled_milestones(campaign: Campaign, options) -> Dict[str, List[int]]:
@@ -148,6 +154,8 @@ def enabled_milestones(campaign: Campaign, options) -> Dict[str, List[int]]:
             limit = options.max_people_milestone.value
         elif family == "Treasury":
             limit = options.max_treasury_milestone.value
+        elif family == "Trees":
+            limit = options.max_trees_milestone.value
         elif family == "Catapults":
             limit = MAX_CATAPULTS
         elif family in KNIGHT_FAMILIES and not campaign.has_warrior_hermit:
