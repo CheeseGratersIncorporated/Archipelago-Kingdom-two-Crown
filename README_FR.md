@@ -47,7 +47,7 @@ Utilise [BepInEx 6.0.0-be.793 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/
 ## À l’écran
 
 - Le chat Archipelago, les indices et tes objets s’affichent en bas à droite pendant 15 secondes. Ouvre le menu pause pour revoir les derniers.
-- En haut à gauche s’affichent le nombre de personnes de chaque type sur toutes les îles réunies et le prochain nombre qui envoie un check. Une île quittée garde le nombre qu’elle avait à ton départ, jusqu’à ton retour. Les catapultes et les pièces en banque ne comptent que pour l’île actuelle. Appuie sur F7 pour le masquer, ou change la touche avec `CountsKey` dans `BepInEx/config/APKingdom2Crown.cfg`.
+- En haut à gauche s’affichent le nombre de personnes de chaque type sur toutes les îles réunies, ainsi que tes catapultes, et le prochain nombre qui envoie un check. Une île quittée garde le nombre qu’elle avait à ton départ, jusqu’à ton retour. Les pièces en banque ne comptent que pour l’île actuelle. Appuie sur F7 pour le masquer, ou change la touche avec `CountsKey` dans `BepInEx/config/APKingdom2Crown.cfg`.
 - L’option `tree_checks` ajoute des checks pour les arbres abattus, comptés au total sur toutes les îles et tous les règnes. `max_trees_milestone` (100 par défaut) fixe le plus grand nombre demandé.
 
 ## DeathLink

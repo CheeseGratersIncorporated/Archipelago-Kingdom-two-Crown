@@ -48,7 +48,8 @@ class PikemanChecks(Toggle):
     default = 1
 
 class CatapultChecks(Toggle):
-    """Enable the two catapult checks. Norse Lands has no catapults, so it never gets these."""
+    """Enable catapult milestone checks, up to 10. Each island holds two, and all islands count together.
+    Norse Lands has no catapults, so it never gets these."""
     display_name = "Catapult Checks"
     default = 1
 

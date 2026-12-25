@@ -11,7 +11,7 @@ from BaseClasses import CollectionState
 
 from .Campaigns import Campaign, GEMS_PER_PACK
 from .Items import CASTLE_TIERS
-from .Locations import KNIGHT_FAMILIES, MAX_KNIGHTS_WITHOUT_TOWERS
+from .Locations import CATAPULTS_PER_ISLAND, KNIGHT_FAMILIES, MAX_KNIGHTS_WITHOUT_TOWERS
 
 Rule = Callable[[CollectionState], bool]
 
@@ -65,7 +65,10 @@ class KTCRules:
                                   if "Hermit Warrior Unlock" in purchases)
             return self._all(base, self.gem_purchase(warrior_island),
                              lambda state: state.has("Hermit Warrior Use", self.player))
-        if family in ("Catapults", "Pikemen"):
+        if family == "Catapults":
+            islands_needed = -(-threshold // CATAPULTS_PER_ISLAND)
+            return self._all(self.stone_fort, self.access(islands_needed))
+        if family == "Pikemen":
             return self.stone_fort
         if family == "Treasury":
             return self.town_hall if threshold < 80 else self.keep

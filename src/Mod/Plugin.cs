@@ -63,7 +63,7 @@ public class Plugin : BasePlugin
         new[] { 1, 2, 4, 8, 12, 20 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
-        new[] { 1, 2, 4, 6, 10 },
+        new[] { 1, 2, 4, 6, 8, 10 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 }
     };
@@ -633,10 +633,10 @@ public static class APCheckTracker
         }
         if (changed && Time.unscaledTime >= nextCountSave) SaveProgress();
 
-        // People are added up over every island. Catapults and banked coins belong to one island.
+        // Everything is added up over every island except banked coins, which belong to one island.
         var totals = (int[])current.Clone();
         for (int category = 0; category < totals.Length; category++)
-            if (Plugin.MilestoneFamilies[category] is not ("Catapults" or "Treasury"))
+            if (Plugin.MilestoneFamilies[category] != "Treasury")
                 totals[category] = Enumerable.Range(0, APCampaign.MaxIslands).Sum(i => islandCounts[i, category]);
         PluginUI.ShowCounts(totals);
         TreeTracker.SendChecks();
@@ -1297,7 +1297,11 @@ public static class APIDsRegisterClass
         {
             if (Plugin.MilestoneFamilies[family] == "Shields") milestoneId = 755340;
             foreach (int threshold in Plugin.MilestoneThresholds[family])
-                APIDRegistry.AddNew($"{Plugin.MilestoneFamilies[family]} {threshold}", milestoneId++);
+            {
+                string name = $"{Plugin.MilestoneFamilies[family]} {threshold}";
+                // Added after the other IDs were already in use.
+                APIDRegistry.AddNew(name, name == "Catapults 8" ? 755370 : milestoneId++);
+            }
         }
 
         for (int i = 0; i < TreeTracker.Thresholds.Length; i++)

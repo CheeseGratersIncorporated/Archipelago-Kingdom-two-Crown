@@ -7,7 +7,8 @@
 Generate a new game. Plugin and APWorld must both be 0.4.0.
 
 - New `campaign` option: Europe, Shogun, Dead Lands or Norse Lands. Each one only has the mounts, hermits, chests, portals and islands that exist in it. Norse Lands has six islands.
-- Removed checks that could never be completed: Catapults 4, 6 and 10, and mounts that are in no campaign.
+- Removed checks that could never be completed: mounts that are in no campaign.
+- Catapult checks count every island together, so 4, 6 and 10 can now be completed. New check: Catapults 8.
 - Liberating any island now requires the iron keep. Portals and lighthouses require the castle keep.
 - Knight checks above 7 require the Warrior hermit.
 - Gem purchases are only in logic once received Gem Packs cover any buying order. Gem Packs always give 3 gems.
@@ -53,7 +54,8 @@ Generate a new game to use the updated names and logic.
 Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deux être en 0.4.0.
 
 - Nouvelle option `campaign` : Europe, Shogun, Dead Lands ou Norse Lands. Chaque campagne n’a que ses propres montures, ermites, coffres, portails et îles.
-- Suppression des checks impossibles : catapultes 4, 6 et 10, et montures absentes des campagnes.
+- Suppression des checks impossibles : montures absentes des campagnes.
+- Les checks de catapultes additionnent toutes les îles, donc 4, 6 et 10 sont maintenant possibles. Nouveau check : 8 catapultes.
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
 - Nouvelles limites pour les paliers d’habitants et de trésorerie.
