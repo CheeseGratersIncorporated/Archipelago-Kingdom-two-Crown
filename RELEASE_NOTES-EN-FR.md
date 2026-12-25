@@ -18,7 +18,8 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Chest checks are sent in solo games. In 0.3.7 they used a call the game only makes for online co-op guests.
 - Stone and Iron Technology now control what can be built. In 0.3.7 the host's game ignored them.
 - Statues and mounts can be bought with gems before their "Use" item arrives. The item is still needed to use them.
-- Gems you were carrying when you lost the crown are returned in the next reign.
+- Gems you were carrying when you lost the crown are returned in the next reign, including gems the Greed were still running off with.
+- Changing island no longer counts as destroying a portal. The check is sent when the game itself records the portal as destroyed.
 - Coins and gems are no longer given again after reconnecting.
 - Received coins and gems go into your own bag. Before, solo games could put them in the unused second monarch's bag.
 - Archipelago chat, hints and your items are shown in-game.
@@ -61,7 +62,8 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
 - Nouvelles limites pour les paliers d’habitants et de trésorerie.
-- Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant.
+- Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant, y compris celles que les Greed étaient en train d’emporter.
+- Changer d’île ne compte plus comme une destruction de portail. Le check est envoyé quand le jeu enregistre lui-même la destruction.
 - Les pièces et les gemmes ne sont plus redonnées après une reconnexion.
 - Les pièces et les gemmes reçues vont dans ta propre bourse. Avant, en solo, elles pouvaient aller dans celle du second monarque inutilisé.
 - Le chat Archipelago, les indices et tes objets s’affichent en jeu.

@@ -23,7 +23,6 @@ using PlayFab.Internal;
 using TMPro;
 using UnityEngine; // For Input
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using static APKingdom2Crown.KeyHandler;
 
@@ -337,15 +336,16 @@ public class ChestOpenPatch
     }
 }
 
-[HarmonyPatch(typeof(Portal), "OnDestroy")]
-public class PortalOnDestroyPatch
+// The game calls this only when a portal is beaten. Portal.OnDestroy also runs whenever an island unloads.
+[HarmonyPatch(typeof(EnemyManager), nameof(EnemyManager.PortalDestroyed))]
+public class PortalDestroyedPatch
 {
-    static void Prefix(Portal __instance)
+    static void Prefix(Portal portal)
     {
-        if (!Plugin.APconnected) return;
-        if (__instance.type == Portal.Type.Cliff) return;
+        if (!Plugin.APconnected || portal == null || portal.type == Portal.Type.Cliff) return;
 
-        APCheckTracker.QueuePortalCheck(__instance);
+        Plugin.Log.LogInfo($"[AP] {portal.type} portal destroyed.");
+        APHelper.SendNextProgressiveCheck("Destroy Portal Progressive", APCampaign.PortalCount);
     }
 }
 
@@ -513,39 +513,14 @@ public static class APCheckTracker
     private static ConfigEntry<int> savedCurrencyCount;
     private static readonly HashSet<long> KnownCheckedLocationIds = new();
     private static readonly HashSet<long> LocationsBeingSent = new();
-    private static readonly List<(string sceneName, int island, float dueAt)> PendingPortalChecks = new();
 
     public static void SetProgressHelper(ProgressHelper helper) => progressHelper = helper;
-
-    public static void QueuePortalCheck(Portal portal)
-    {
-        if (portal == null) return;
-        int island = CurrentIslandIndex();
-        if (island < 0) return;
-        PendingPortalChecks.Add((portal.gameObject.scene.name, island, Time.time + 1.5f));
-    }
-
-    public static void ProcessPendingPortalChecks()
-    {
-        for (int i = PendingPortalChecks.Count - 1; i >= 0; i--)
-        {
-            var check = PendingPortalChecks[i];
-            if (Time.time < check.dueAt) continue;
-            PendingPortalChecks.RemoveAt(i);
-            Scene activeScene = SceneManager.GetActiveScene();
-            if (!activeScene.IsValid() || !activeScene.isLoaded
-                || activeScene.name != check.sceneName || CurrentIslandIndex() != check.island) continue;
-            Plugin.Log.LogInfo("[AP] Portal destruction confirmed after the island scene remained active.");
-            APHelper.SendNextProgressiveCheck("Destroy Portal Progressive", APCampaign.PortalCount);
-        }
-    }
 
     public static void LoadProgress()
     {
         updateCounter = 0;
         KnownCheckedLocationIds.Clear();
         LocationsBeingSent.Clear();
-        PendingPortalChecks.Clear();
         Array.Clear(islandCounts, 0, islandCounts.Length);
         lastCountedIsland = -1;
         string seed = "unknown";
@@ -1005,18 +980,22 @@ public static class GemRefund
             if (!NetworkBigBoss.HasWorldAuth || ChallengeData.Current != null
                 || APCampaign.IsWrongCampaignLoaded()) return;
 
+            Plugin.ReportLocalDeath();
             var kingdom = Managers.Inst.kingdom;
-            int gems = TakeFrom(kingdom.playerOne) + TakeFrom(kingdom.playerTwo) + TakeLooseGems();
+            int bag = TakeFrom(kingdom.playerOne) + TakeFrom(kingdom.playerTwo);
+            int held = TakeHeldGems();
+            int loose = TakeLooseGems();
             // Gems the Greed ran off with would otherwise stay locked behind this island's cave.
-            gems += kingdom.NumStolenGems;
+            int stolen = kingdom.NumStolenGems;
             kingdom.NumStolenGems = 0;
+            int gems = bag + held + loose + stolen;
 
             var owed = Owed;
             // The same reign ending twice means the game closed before saving the first loss, which undid it.
             if (owed.reign != __instance.reign) gems += owed.gems;
             Owed = (__instance.reign, gems);
-            Plugin.Log.LogInfo($"[AP] Crown lost; {gems} gems will be returned in the next reign.");
-            Plugin.ReportLocalDeath();
+            Plugin.Log.LogInfo($"[AP] Crown lost; {gems} gems will be returned in the next reign "
+                + $"(bag {bag}, held by Greed {held}, on the ground {loose}, through a portal {stolen}).");
         }
         catch (Exception ex)
         {
@@ -1032,7 +1011,30 @@ public static class GemRefund
         return gems;
     }
 
-    /// <summary>Gems knocked out of the bag that are still on the ground or in the Greed's hands.</summary>
+    /// <summary>Gems the Greed are carrying off. The game marks these fake, so TakeLooseGems skips them.</summary>
+    private static int TakeHeldGems()
+    {
+        int gems = 0;
+        foreach (var obj in UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<Enemy>()))
+        {
+            var enemy = Il2CppObjectPool.Get<Enemy>(obj.Pointer);
+            var currency = enemy.loot?.TryCast<DroppableCurrency>();
+            if (currency == null || currency.CurrencyType != CurrencyType.Gems) continue;
+            enemy.loot = null;
+            Remove(currency);
+            gems++;
+        }
+        return gems;
+    }
+
+    // Gone at once: the Greed keep running after the loss, and a gem they carry home then would count twice.
+    private static void Remove(DroppableCurrency currency)
+    {
+        currency.Persistent.DontPersistInstance();
+        Pool.DespawnOrDestroy(currency.gameObject);
+    }
+
+    /// <summary>Gems knocked out of the bag that are still on the ground.</summary>
     private static int TakeLooseGems()
     {
         int gems = 0;
@@ -1041,8 +1043,7 @@ public static class GemRefund
             var currency = Il2CppObjectPool.Get<DroppableCurrency>(obj.Pointer);
             if (currency.CurrencyType != CurrencyType.Gems || currency.IsFake()) continue;
             gems++;
-            // Leave it out of the island's save, or it would be there again next reign.
-            currency.Persistent.DontPersistInstance();
+            Remove(currency);
         }
         return gems;
     }
@@ -1965,7 +1966,6 @@ public class KeyHandler : MonoBehaviour
 
     private void Update()
     {
-        APCheckTracker.ProcessPendingPortalChecks();
         Archipelago.APConnection.ProcessPendingItems();
         Archipelago.APConnection.ProcessPendingDeathLinks();
         Archipelago.APConnection.ShowPendingMessages();
