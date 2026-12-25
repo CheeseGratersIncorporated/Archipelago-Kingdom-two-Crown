@@ -621,7 +621,7 @@ public static class APCheckTracker
             kingdom.Farmers?.Count ?? 0,
             kingdom.Pikemen?.Count ?? 0,
             (kingdom.catapults?.left != null ? 1 : 0) + (kingdom.catapults?.right != null ? 1 : 0),
-            GetStoredCoins(kingdom.banker),
+            GetStoredCoins(FindBanker(kingdom)),
             APCampaign.IsNorseLands ? CountShields() : 0
         };
         lastCountedIsland = island;
@@ -799,6 +799,17 @@ public static class APCheckTracker
         foreach (var obj in shieldUsers)
             if (obj != null && Il2CppObjectPool.Get<NpcShieldUser>(obj.Pointer).HasShield()) count++;
         return count;
+    }
+
+    /// <summary>
+    /// The game only sets kingdom.banker when the castle first creates the banker, not when an island with a banker
+    /// is loaded.
+    /// </summary>
+    private static Banker FindBanker(Kingdom kingdom)
+    {
+        if (kingdom.banker != null) return kingdom.banker;
+        var found = UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<Banker>());
+        return found.Length > 0 ? Il2CppObjectPool.Get<Banker>(found[0].Pointer) : null;
     }
 
     private static int GetStoredCoins(Banker banker)

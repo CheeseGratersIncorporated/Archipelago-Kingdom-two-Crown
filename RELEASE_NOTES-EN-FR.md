@@ -26,6 +26,7 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - People checks add up everyone on all your islands instead of using the best single island.
 - Resident checks no longer count inactive peasants.
 - New checks for trees cut down (`tree_checks`, `max_trees_milestone`).
+- Treasury checks still work after loading a save, changing island or losing the crown. Before, the banked coins read as 0.
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
 
 ### 0.3.7
@@ -67,6 +68,7 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Les checks de personnes additionnent toutes tes îles au lieu de prendre la meilleure île.
 - Les checks d’habitants ne comptent plus les paysans inactifs.
 - Nouveaux checks pour les arbres abattus (`tree_checks`, `max_trees_milestone`).
+- Les checks de trésorerie marchent encore après un chargement, un changement d’île ou la perte de la couronne. Avant, les pièces en banque étaient lues comme 0.
 - Suppression des touches de débogage du pavé numérique et de Castle Unlock T7.
 - Nouveaux checks de Norse Lands pour le nombre de personnes portant un bouclier (`shield_checks`).
 - Compilé pour la version 2.5.4 du jeu, qui demande un BepInEx plus récent. Voir le README.
