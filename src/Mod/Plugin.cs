@@ -1412,6 +1412,7 @@ public static class PluginUI
     public static InGameLogger Logger;
     private static TMP_Text countsText;
     private static bool countsVisible = true;
+    private static bool countsLogged;
 
     public static void SetupUI()
     {
@@ -1421,6 +1422,8 @@ public static class PluginUI
             GameObject canvasGO = new GameObject("AP_UI_Canvas");
             UILogCanvas = canvasGO.AddComponent<Canvas>();
             UILogCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            // Above the game's own screens, which use up to 100, and below the connection panel.
+            UILogCanvas.sortingOrder = 900;
             var scaler = canvasGO.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -1461,9 +1464,9 @@ public static class PluginUI
     public static TMP_Text CreateTextPanel(string name, Vector2 corner, float width, float height,
         TextAlignmentOptions alignment)
     {
-        var panelObject = new GameObject(name + "Panel");
+        var panelObject = new GameObject(name + "Panel", Il2CppType.Of<RectTransform>());
         panelObject.transform.SetParent(UILogCanvas.transform, false);
-        var panel = panelObject.AddComponent<RectTransform>();
+        var panel = panelObject.GetComponent<RectTransform>();
         panel.anchorMin = panel.anchorMax = panel.pivot = corner;
         panel.anchoredPosition = new Vector2(corner.x > 0.5f ? -10f : 10f, corner.y > 0.5f ? -10f : 10f);
         panel.sizeDelta = new Vector2(width, height);
@@ -1471,7 +1474,7 @@ public static class PluginUI
         background.color = new Color(0f, 0f, 0f, 0.5f);
         background.raycastTarget = false;
 
-        var textObject = new GameObject(name + "Text");
+        var textObject = new GameObject(name + "Text", Il2CppType.Of<RectTransform>());
         textObject.transform.SetParent(panelObject.transform, false);
         var text = textObject.AddComponent<TextMeshProUGUI>();
         if (KingdomTMPFont != null) text.font = KingdomTMPFont;
@@ -1493,6 +1496,7 @@ public static class PluginUI
     public static void ToggleCounts()
     {
         countsVisible = !countsVisible;
+        Plugin.Log.LogInfo($"[AP] People counts {(countsVisible ? "shown" : "hidden")} with {Plugin.ConfigCountsKey.Value}.");
         if (countsText != null && !countsVisible) countsText.transform.parent.gameObject.SetActive(false);
     }
 
@@ -1512,6 +1516,22 @@ public static class PluginUI
         if (countsText.text == content) return;
         countsText.text = content;
         panel.sizeDelta = new Vector2(panel.sizeDelta.x, countsText.GetPreferredValues(content).y + 12f);
+        if (countsLogged) return;
+        countsLogged = true;
+        Plugin.Log.LogInfo($"[AP] People counts drawn: canvas active {UILogCanvas.gameObject.activeInHierarchy}, "
+            + $"enabled {UILogCanvas.enabled}, order {UILogCanvas.sortingOrder}, scale {UILogCanvas.scaleFactor}, "
+            + $"screen {Screen.width}x{Screen.height}; box active {panel.gameObject.activeInHierarchy}, "
+            + $"at {panel.position.x},{panel.position.y}, size {panel.rect.width}x{panel.rect.height}, "
+            + $"lossy scale {panel.lossyScale.x}; {lines.Count} lines.");
+    }
+
+    /// <summary>Moves the counts below the connection panel while the pause menu is open.</summary>
+    public static void PlaceCounts()
+    {
+        if (countsText == null) return;
+        var position = new Vector2(10f, ArchipelagoPauseUI.IsOpen ? -390f : -10f);
+        var panel = countsText.transform.parent.GetComponent<RectTransform>();
+        if (panel.anchoredPosition != position) panel.anchoredPosition = position;
     }
 
     private static void AddCount(List<string> lines, string family, int count, int[] thresholds, int limit)
@@ -1966,6 +1986,9 @@ public class KeyHandler : MonoBehaviour
         Archipelago.APConnection.ProcessPendingDeathLinks();
         Archipelago.APConnection.ShowPendingMessages();
         if (Input.GetKeyDown(Plugin.ConfigCountsKey.Value)) PluginUI.ToggleCounts();
+        PluginUI.PlaceCounts();
+        if (PluginUI.UILogCanvas != null && PluginUI.UILogCanvas.gameObject.activeSelf != Plugin.APconnected)
+            PluginUI.UILogCanvas.gameObject.SetActive(Plugin.APconnected);
 
         if (_managers == null)
         {
@@ -1974,7 +1997,6 @@ public class KeyHandler : MonoBehaviour
         }
         WarnAboutWrongCampaign();
         GemRefund.GiveBack();
-        if(Plugin.APconnected != PluginUI.UILogCanvas.gameObject.active)PluginUI.UILogCanvas.gameObject.SetActive(Plugin.APconnected);
     }
 
     /// <summary>
