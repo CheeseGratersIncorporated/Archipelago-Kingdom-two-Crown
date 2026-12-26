@@ -25,8 +25,9 @@ def free(state: CollectionState) -> bool:
 
 
 class KTCRules:
-    def __init__(self, player: int, campaign: Campaign) -> None:
+    def __init__(self, player: int, campaign: Campaign, boat_locks: bool) -> None:
         self.player = player
+        self.boat_locks = boat_locks
         self.campaign = campaign
         self.town_hall = self._castle(3)
         self.stone_fort = self._castle(4, STONE)
@@ -41,8 +42,15 @@ class KTCRules:
         needed = tuple(f"Progressive Castle Unlock T{tier}" for tier in range(1, last_tier + 1)) + technologies
         return lambda state: state.has_all(needed, self.player)
 
+    def boats(self, island: int) -> Rule:
+        """Islands open in order, so reaching one takes every boat up to it."""
+        if not self.boat_locks or island == 1:
+            return free
+        needed = tuple(f"Island {number} Boat" for number in range(2, island + 1))
+        return lambda state: state.has_all(needed, self.player)
+
     def access(self, island: int) -> Rule:
-        return self.island_access[island - 1]
+        return self._all(self.island_access[island - 1], self.boats(island))
 
     def _all(self, *rules: Rule) -> Rule:
         return lambda state: all(rule(state) for rule in rules)
@@ -80,17 +88,22 @@ class KTCRules:
             # Cutting only needs builders, but reaching this many trees means holding more ground on more islands.
             if threshold <= 25:
                 return free
-            if threshold <= 100:
+            if threshold <= 50:
                 return self.town_hall
-            return self.keep if threshold <= 200 else self.iron_keep
+            if threshold <= 100:
+                return self._all(self.town_hall, self.boats(2))
+            if threshold <= 200:
+                return self._all(self.keep, self.boats(3))
+            return self._all(self.iron_keep, self.boats(4))
         if threshold <= 20:
             # Shield shops come with the town hall.
             return self.town_hall if family == "Shields" else free
         if threshold <= 50:
             return self.town_hall
+        # Counts this high take the people of more than one island.
         if threshold <= 95:
-            return self.keep
-        return self.iron_keep
+            return self._all(self.keep, self.boats(2))
+        return self._all(self.iron_keep, self.boats(3))
 
     def locations(self, milestones, lighthouses: bool, artifacts: bool) -> Dict[str, Rule]:
         """Every check in this slot except the goal, with its rule."""

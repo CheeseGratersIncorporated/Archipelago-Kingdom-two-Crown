@@ -54,6 +54,9 @@ item_table = {
     "Stone Technology": 755175,
     "Iron Technology": 755176,
 
+    # Boat locks: each lets the player sail to that island
+    **{f"Island {island} Boat": 755408 + island for island in range(2, 7)},
+
     "Single Gold Coin": 755303,
     "Gold Pouch": 755300,
     "Gem Pack": 755301,

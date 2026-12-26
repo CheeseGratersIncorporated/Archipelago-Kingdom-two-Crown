@@ -104,6 +104,13 @@ class LighthouseChecks(Toggle):
     display_name = "Lighthouse Checks"
     default = 1
 
+class BoatLocks(Toggle):
+    """Lock every island after the first until its "Island 2 Boat" to "Island 6 Boat" item arrives. Islands still open
+    in order, so a boat for a later island only helps once you have the ones before it.
+    If most other checks are off, you start with the Island 2 Boat, because island 1 would have too few checks."""
+    display_name = "Boat Locks"
+    default = 0
+
 class Goal(Choice):
     """Select the in-game condition that completes this Archipelago slot."""
     display_name = "Goal"
@@ -177,6 +184,7 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     max_treasury_milestone: MaxTreasuryMilestone
     max_trees_milestone: MaxTreesMilestone
     lighthouse_checks: LighthouseChecks
+    boat_locks: BoatLocks
     goal: Goal
     goal_island_count: GoalIslandCount
     goal_portal_count: GoalPortalCount

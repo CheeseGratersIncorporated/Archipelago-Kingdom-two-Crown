@@ -1,4 +1,4 @@
-from BaseClasses import ItemClassification
+from BaseClasses import CollectionState, ItemClassification
 from worlds.AutoWorld import WebWorld, World
 
 from .Campaigns import CAMPAIGNS, GUARANTEED_GEM_PACKS, use_item_name
@@ -22,6 +22,7 @@ class KingdomTwoCrownsWorld(World):
     options_dataclass = KingdomTwoCrownsOptions
     options: KingdomTwoCrownsOptions
 
+    MIN_STARTING_CHECKS = 6
     LIGHTHOUSE_GOALS = (Goal.option_build_all_lighthouses, Goal.option_build_lighthouses)
 
     def generate_early(self):
@@ -30,7 +31,7 @@ class KingdomTwoCrownsWorld(World):
 
         self.campaign = CAMPAIGNS[self.options.campaign.value]
         self.milestones = enabled_milestones(self.campaign, self.options)
-        self.rules = KTCRules(self.player, self.campaign)
+        self.rules = KTCRules(self.player, self.campaign, bool(self.options.boat_locks.value))
         self.location_rules = self.rules.locations(self.milestones, bool(self.options.lighthouse_checks.value),
                                                    bool(self.options.artifact_checks.value))
 
@@ -58,7 +59,7 @@ class KingdomTwoCrownsWorld(World):
         return done >= self.goal_islands
 
     def create_item(self, name: str) -> KTCItem:
-        if name.startswith("Progressive Castle") or name in (STONE, IRON, "Hermit Warrior Use",
+        if name.startswith("Progressive Castle") or name.endswith(" Boat") or name in (STONE, IRON, "Hermit Warrior Use",
                                                                   "Day-Night Horse Use", "Gem Pack", "Victory"):
             classification = ItemClassification.progression
         elif name.endswith(" Use"):
@@ -74,6 +75,13 @@ class KingdomTwoCrownsWorld(World):
         names = [f"Progressive Castle Unlock T{tier}" for tier in range(1, CASTLE_TIERS + 1)]
         names += [STONE, IRON]
         names += [use_item_name(purchase) for purchases in self.campaign.gem_purchases for purchase in purchases]
+        if self.options.boat_locks.value:
+            boats = [f"Island {island} Boat" for island in range(2, self.campaign.islands + 1)]
+            start = CollectionState(self.multiworld)
+            if sum(rule(start) for rule in self.location_rules.values()) < self.MIN_STARTING_CHECKS:
+                # Leaving island 1 takes three castle upgrades and a boat, which need somewhere to be.
+                self.multiworld.push_precollected(self.create_item(boats.pop(0)))
+            names += boats
         names += ["Gem Pack"] * (GUARANTEED_GEM_PACKS + self.options.extra_gem_pack_count.value)
 
         spots = len(self.location_rules) - len(names)
@@ -95,6 +103,7 @@ class KingdomTwoCrownsWorld(World):
             "goal_island_count": self.goal_islands,
             "goal_portal_count": self.goal_portals,
             "deathlink_mode": self.options.deathlink_mode.value,
+            "boat_locks": self.options.boat_locks.value,
             "lighthouse_checks": self.options.lighthouse_checks.value,
         }
         # The highest threshold in use per milestone family; 0 means the family is off.

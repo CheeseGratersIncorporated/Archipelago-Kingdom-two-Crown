@@ -147,6 +147,7 @@ public class Plugin : BasePlugin
         GoalPortalCount = ReadSlotInt(slotData, "goal_portal_count", 23);
         LighthouseChecksEnabled = ReadSlotInt(slotData, "lighthouse_checks", 1) != 0;
         DeathLinkMode = ReadSlotInt(slotData, "deathlink_mode", 0);
+        BoatLock.Enabled = ReadSlotInt(slotData, "boat_locks", 0) != 0;
         APCheckTracker.LoadProgress();
         APGoalTracker.Reset();
     }
@@ -472,6 +473,7 @@ public class KingdomUpdatePatch
         if (!Plugin.APconnected) return;
         APCheckTracker.Update(__instance);
         TechnologyPatch.ShareWithGuest(__instance);
+        BoatLock.Update(__instance);
 
         // Handle campfire when castle not yet built
         if (!__instance.castle)
@@ -815,6 +817,73 @@ public static class APCheckTracker
                 values.Add(islandCounts[island, category].ToString());
         savedCounts.Value = string.Join(",", values);
         Plugin.Instance.Config.Save();
+    }
+}
+
+/// <summary>
+/// Keeps islands off the sailing map until their boat item arrives. The map cannot be closed once the boat has left,
+/// so the boat itself stays put while there is nowhere to go.
+/// </summary>
+[HarmonyPatch(typeof(MapTimelineMenu), nameof(MapTimelineMenu.UpdateLands))]
+public static class BoatLock
+{
+    public static bool Enabled;
+    private static bool toldAboutBoat;
+
+    private static bool Active =>
+        Plugin.APconnected && Enabled && ChallengeData.Current == null && !APCampaign.IsWrongCampaignLoaded();
+
+    // Counted from 0, like the game does. Islands open in order, so the first missing boat stops everything after it.
+    private static int FurthestIsland
+    {
+        get
+        {
+            int island = 0;
+            while (island + 1 < APCampaign.IslandCount
+                   && APItemRegistry.IsCollected(APIDRegistry.Get($"Island {island + 2} Boat"))) island++;
+            return Math.Max(island, Managers.Inst.game.currentLand);
+        }
+    }
+
+    public static void Update(Kingdom kingdom)
+    {
+        var boatSpot = kingdom.boatSailPosition;
+        if (!Enabled || boatSpot == null) return;
+        bool stranded = Active && FurthestIsland == 0;
+        boatSpot.forceBlockPayment = stranded;
+
+        bool waiting = stranded && boatSpot._boat != null;
+        if (waiting && !toldAboutBoat) Tell("You need the Island 2 Boat item to sail.");
+        toldAboutBoat = waiting;
+    }
+
+    static void Postfix(MapTimelineMenu __instance)
+    {
+        if (!Active) return;
+        try
+        {
+            int furthest = FurthestIsland;
+            bool hidden = false;
+            for (int i = furthest + 1; i < __instance.lands.Count; i++)
+            {
+                var land = __instance.lands[i].gameObject;
+                hidden |= land.activeSelf;
+                land.SetActive(false);
+            }
+            // The map opens on the newest island, which may be one of those.
+            __instance.targetFocusedLand = Math.Min(__instance.targetFocusedLand, furthest);
+            if (hidden) Tell($"Island {furthest + 2} stays locked until you receive its Boat item.");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogError($"[AP] Could not lock islands on the map: {ex}");
+        }
+    }
+
+    private static void Tell(string message)
+    {
+        Plugin.Log.LogInfo($"[AP] {message}");
+        PluginUI.Logger?.AddLog(message);
     }
 }
 
@@ -1413,6 +1482,11 @@ public static class APIDsRegisterClass
         APIDRegistry.AddNew("Victory", 755302);                                //Goal item
         APIDRegistry.AddNew("Single Gold Coin", 755303);                       //Filler: one coin
 
+        // --- Boat locks ---
+        int[] boatIds = { 755410, 755411, 755412, 755413, 755414 };
+        for (int i = 0; i < boatIds.Length; i++)
+            APIDRegistry.AddNew($"Island {i + 2} Boat", boatIds[i]);
+
         int[] hermitUseIds = { 755097, 755099, 755101, 755103, 755105, 755400, 755401 };
         int[] mountUseIds = { 755150, 755151, 755152, 755153, 755155, 755157, 755159, 755165, 755402, 755403, 755404, 755405, 755406, 755407, 755408, 755409 };
         int[] statusUseIds = { 755167, 755168, 755169, 755170 };
@@ -1424,6 +1498,7 @@ public static class APIDsRegisterClass
         APItemRegistry.RegisterItems(statusUseIds);
         APItemRegistry.RegisterItems(techUseIds);
         APItemRegistry.RegisterItems(castleUseIds);
+        APItemRegistry.RegisterItems(boatIds);
     }
 
     public static int GetID(string name) => APIDRegistry.Get(name);
