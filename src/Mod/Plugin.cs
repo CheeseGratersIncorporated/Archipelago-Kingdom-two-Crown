@@ -348,6 +348,8 @@ public class PortalDestroyedPatch
     static void Prefix(Portal portal)
     {
         if (!Plugin.APconnected || portal == null || portal.type == Portal.Type.Cliff) return;
+        // A portal that falls once the crown is lost is standing again in the next reign, so it would count twice.
+        if (Managers.Inst?.game?.state == Game.State.Loss) return;
 
         Plugin.Log.LogInfo($"[AP] {portal.type} portal destroyed.");
         APHelper.SendNextProgressiveCheck("Destroy Portal Progressive", APCampaign.PortalCount);
