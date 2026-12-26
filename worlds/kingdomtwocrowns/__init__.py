@@ -31,7 +31,8 @@ class KingdomTwoCrownsWorld(World):
         self.campaign = CAMPAIGNS[self.options.campaign.value]
         self.milestones = enabled_milestones(self.campaign, self.options)
         self.rules = KTCRules(self.player, self.campaign)
-        self.location_rules = self.rules.locations(self.milestones, bool(self.options.lighthouse_checks.value))
+        self.location_rules = self.rules.locations(self.milestones, bool(self.options.lighthouse_checks.value),
+                                                   bool(self.options.artifact_checks.value))
 
         self.goal_islands = min(self.options.goal_island_count.value, self.campaign.islands)
         if self.options.goal.value in (Goal.option_liberate_all_islands, Goal.option_build_all_lighthouses):
@@ -57,7 +58,8 @@ class KingdomTwoCrownsWorld(World):
         return done >= self.goal_islands
 
     def create_item(self, name: str) -> KTCItem:
-        if name.startswith("Progressive Castle") or name in (STONE, IRON, "Hermit Warrior Use", "Gem Pack", "Victory"):
+        if name.startswith("Progressive Castle") or name in (STONE, IRON, "Hermit Warrior Use",
+                                                                  "Day-Night Horse Use", "Gem Pack", "Victory"):
             classification = ItemClassification.progression
         elif name.endswith(" Use"):
             classification = ItemClassification.useful

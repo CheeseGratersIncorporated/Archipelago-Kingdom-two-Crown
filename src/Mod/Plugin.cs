@@ -556,6 +556,15 @@ public static class APCheckTracker
         Plugin.Instance.Config.Save();
     }
 
+    // The game unlocks each of these when the monarch takes it from its solved puzzle.
+    private static readonly (ItemOfPower.ItemType item, string location)[] Artifacts =
+    {
+        (ItemOfPower.ItemType.HeimdalItem, "Horn of Portals"),
+        (ItemOfPower.ItemType.ThorItem, "Thor's Hammer"),
+        (ItemOfPower.ItemType.HelItem, "Hel's Trophy"),
+        (ItemOfPower.ItemType.LokiItem, "Loki's Staff")
+    };
+
     public static void Update(Kingdom kingdom)
     {
         if (++updateCounter % 15 != 0 || kingdom == null || Plugin.AP?.Session == null) return;
@@ -614,6 +623,11 @@ public static class APCheckTracker
         {
             CompleteLocationIfNeeded($"Island {island + 1} Lighthouse T1");
         }
+
+        if (APCampaign.IsNorseLands && CampaignSaveData.current is { } save)
+            foreach (var (item, location) in Artifacts)
+                if (save.GetRulerItemStatus(item).lockState == Player.LockState.Unlocked)
+                    CompleteLocationIfNeeded(location);
     }
 
     /// <summary>
@@ -1307,6 +1321,12 @@ public static class APIDsRegisterClass
 
         for (int i = 0; i < TreeTracker.Thresholds.Length; i++)
             APIDRegistry.AddNew($"Trees {TreeTracker.Thresholds[i]}", 755360 + i);
+
+        // --- Norse Lands puzzle artifacts ---
+        APIDRegistry.AddNew("Horn of Portals", 755385);
+        APIDRegistry.AddNew("Thor's Hammer", 755386);
+        APIDRegistry.AddNew("Hel's Trophy", 755387);
+        APIDRegistry.AddNew("Loki's Staff", 755388);
 
         // --- Island 3 ---                     
         APIDRegistry.AddNew("Island 3 Liberation", 755117);                     //Location

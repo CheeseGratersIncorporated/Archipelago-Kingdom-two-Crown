@@ -69,6 +69,13 @@ class TreeChecks(Toggle):
     display_name = "Tree Checks"
     default = 1
 
+class ArtifactChecks(Toggle):
+    """Enable checks for taking the four puzzle artifacts: Horn of Portals, Thor's Hammer, Hel's Trophy and Loki's
+    Staff. Only Norse Lands has them, so the other campaigns never get these.
+    Loki's Staff means having your crown knocked off. Put it in exclude_locations to keep important items off it."""
+    display_name = "Artifact Checks"
+    default = 1
+
 class MaxPeopleMilestone(Range):
     """The largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for.
     Checks above it are not created. Recruiting takes roughly a minute per person."""
@@ -165,6 +172,7 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     treasury_checks: TreasuryChecks
     shield_checks: ShieldChecks
     tree_checks: TreeChecks
+    artifact_checks: ArtifactChecks
     max_people_milestone: MaxPeopleMilestone
     max_treasury_milestone: MaxTreasuryMilestone
     max_trees_milestone: MaxTreesMilestone

@@ -29,6 +29,7 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Resident checks no longer count inactive peasants.
 - DeathLink Extreme now ends the reign (it only played a hit sound), and losing your crown is now sent to the other players.
 - New checks for trees cut down (`tree_checks`, `max_trees_milestone`).
+- New Norse Lands checks for the four puzzle artifacts (`artifact_checks`).
 - Treasury checks still work after loading a save, changing island or losing the crown. Before, the banked coins read as 0.
 - Removed the numpad debug keys and Castle Unlock T7, which did nothing.
 
@@ -63,6 +64,7 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
 - Les checks de fermiers commencent par de plus petits paliers : 2, 4, 6, 8, 12 et 16 remplacent 5, 10 et 15.
+- Nouveaux checks de Norse Lands pour les quatre artefacts à énigme (`artifact_checks`).
 - Nouvelles limites pour les paliers d’habitants et de trésorerie. Les checks de trésorerie peuvent maintenant aller jusqu’à 1000 pièces en banque (`max_treasury_milestone`, 150 par défaut).
 - Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant, y compris celles que les Greed étaient en train d’emporter.
 - Changer d’île ne compte plus comme une destruction de portail. Le check est envoyé quand le jeu enregistre lui-même la destruction.

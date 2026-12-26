@@ -92,7 +92,7 @@ class KTCRules:
             return self.keep
         return self.iron_keep
 
-    def locations(self, milestones, lighthouses: bool) -> Dict[str, Rule]:
+    def locations(self, milestones, lighthouses: bool, artifacts: bool) -> Dict[str, Rule]:
         """Every check in this slot except the goal, with its rule."""
         campaign = self.campaign
         rules: Dict[str, Rule] = {}
@@ -103,6 +103,14 @@ class KTCRules:
                 # The dock portal has to be destroyed first.
                 rules[f"Island {island} Lighthouse T1"] = self._all(self.access(island), self.keep)
         rules["Island 2 Dog"] = self.access(2)
+        if artifacts:
+            # Thor's and Loki's puzzles only take coins. Hel's takes the gear of a squad leader and shielded archers,
+            # which reaching its island already covers.
+            rules.update({name: self.access(island) for name, island in campaign.artifacts.items()})
+            if "Horn of Portals" in campaign.artifacts:
+                # Its pillars only take gems from a monarch riding the day-night horse.
+                rules["Horn of Portals"] = self._all(self.gem_purchase(campaign.artifacts["Horn of Portals"]),
+                                                     lambda state: state.has("Day-Night Horse Use", self.player))
 
         # These are counted across islands, so number N needs the island where the running total reaches N.
         for name, counts, extra in (

@@ -129,6 +129,12 @@ location_table = {
     # One check per island for the first lighthouse tier (285 is island 6)
     **{f"Island {i} Lighthouse T1": 755279 + i for i in range(1, 7)},
 
+    # Norse Lands puzzle rewards
+    "Horn of Portals": 755385,
+    "Thor's Hammer": 755386,
+    "Hel's Trophy": 755387,
+    "Loki's Staff": 755388,
+
     # The selected objective is tracked as one Archipelago event location.
     GOAL_LOCATION: 755290,
 }

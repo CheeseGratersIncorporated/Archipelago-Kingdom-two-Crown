@@ -30,6 +30,8 @@ class Campaign:
     missing_milestones: FrozenSet[str] = field(default_factory=frozenset)
     # The Warrior hermit's towers are the only way past seven squad leaders.
     has_warrior_hermit: bool = True
+    # Puzzle rewards the monarch can carry: check name -> island.
+    artifacts: Dict[str, int] = field(default_factory=dict)
 
     @property
     def islands(self) -> int:
@@ -106,6 +108,7 @@ CAMPAIGNS: Dict[int, Campaign] = {
         portals=(1, 3, 5, 5, 7, 7),
         missing_milestones=frozenset({"Pikemen", "Catapults"}),
         has_warrior_hermit=False,
+        artifacts={"Horn of Portals": 1, "Thor's Hammer": 3, "Hel's Trophy": 4, "Loki's Staff": 6},
     ),
 }
 
