@@ -56,6 +56,8 @@ item_table = {
 
     # Boat locks: each lets the player sail to that island
     **{f"Island {island} Boat": 755408 + island for island in range(2, 7)},
+    # Wall lock: lets the player build walls at all
+    "Basic Walls": 755415,
 
     "Single Gold Coin": 755303,
     "Gold Pouch": 755300,

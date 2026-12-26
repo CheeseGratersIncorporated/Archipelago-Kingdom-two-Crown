@@ -29,6 +29,8 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Resident checks no longer count inactive peasants.
 - DeathLink Extreme now ends the reign (it only played a hit sound), and losing your crown is now sent to the other players.
 - New checks for trees cut down (`tree_checks`, `max_trees_milestone`).
+- New `wall_lock` option (default off): no walls can be built until the "Basic Walls" item arrives.
+- New checks for archer towers standing, over all islands (`tower_checks`, `max_towers_milestone`).
 - New `boat_locks` option (default off): each island after the first stays locked until its "Island 2 Boat" to "Island 6 Boat" item arrives.
 - New Norse Lands checks for the four puzzle artifacts (`artifact_checks`).
 - Treasury checks still work after loading a save, changing island or losing the crown. Before, the banked coins read as 0.
@@ -65,6 +67,8 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
 - Les checks de fermiers commencent par de plus petits paliers : 2, 4, 6, 8, 12 et 16 remplacent 5, 10 et 15.
+- Nouvelle option `wall_lock` (désactivée par défaut) : aucun mur ne peut être construit avant la réception de l’objet « Basic Walls ».
+- Nouveaux checks pour les tours d’archers debout, sur toutes les îles (`tower_checks`, `max_towers_milestone`).
 - Nouvelle option `boat_locks` (désactivée par défaut) : chaque île après la première reste verrouillée jusqu’à la réception de son objet « Island 2 Boat » à « Island 6 Boat ».
 - Nouveaux checks de Norse Lands pour les quatre artefacts à énigme (`artifact_checks`).
 - Nouvelles limites pour les paliers d’habitants et de trésorerie. Les checks de trésorerie peuvent maintenant aller jusqu’à 1000 pièces en banque (`max_treasury_milestone`, 150 par défaut).

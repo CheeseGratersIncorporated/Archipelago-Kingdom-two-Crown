@@ -57,6 +57,8 @@ Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `d
 - `shield_checks` (Norse Lands only) adds checks for the number of builders and archers carrying shields at once.
 - `artifact_checks` (Norse Lands only) adds a check for taking each puzzle artifact: Horn of Portals (island 1, needs Day-Night Horse Use), Thor's Hammer (island 3), Hel's Trophy (island 4) and Loki's Staff (island 6). Loki's puzzle needs your crown knocked off, so it can cost you the reign.
 - `boat_locks` (default off) locks every island after the first until its boat item arrives ("Island 2 Boat" and so on). Islands still open in order. You can always sail back to islands you have the boats for.
+- `wall_lock` (default off) stops any wall from being built until the "Basic Walls" item arrives, including the free walls from castle upgrades. The logic expects walls before it asks you to leave island 1 or get past the walls upgrade of the town center.
+- `tower_checks` adds checks for archer towers standing, of any level, counted over all islands. `max_towers_milestone` (default 20) is the largest number a check can ask for, up to 50 in Norse Lands and 40 elsewhere. Every island has four spots beside the campfire and usually 8 to 17 in total. Towers turned into hermit buildings do not count.
 - `tree_checks` adds checks for trees cut down, counted in total over every island and reign while connected. `max_trees_milestone` (default 100) is the largest number a check can ask for.
 - In Norse Lands, Stone Technology is basic wood, Iron Technology is advanced wood, and Hermit Bakery is the Brewery hermit.
 

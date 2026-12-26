@@ -17,6 +17,7 @@ Rule = Callable[[CollectionState], bool]
 
 STONE = "Stone Technology"
 IRON = "Iron Technology"
+WALLS = "Basic Walls"
 KEEP_TIER = 5
 
 
@@ -25,10 +26,12 @@ def free(state: CollectionState) -> bool:
 
 
 class KTCRules:
-    def __init__(self, player: int, campaign: Campaign, boat_locks: bool) -> None:
+    def __init__(self, player: int, campaign: Campaign, boat_locks: bool, wall_lock: bool) -> None:
         self.player = player
         self.boat_locks = boat_locks
+        self.wall_lock = wall_lock
         self.campaign = campaign
+        self.walls: Rule = (lambda state: state.has(WALLS, player)) if wall_lock else free
         self.town_hall = self._castle(3)
         self.stone_fort = self._castle(4, STONE)
         self.keep = self._castle(KEEP_TIER, STONE)
@@ -39,7 +42,10 @@ class KTCRules:
             (self.keep,) * (campaign.islands - 4) + (self.iron_keep,)
 
     def _castle(self, last_tier: int, *technologies: str) -> Rule:
+        """The town center upgrades, plus walls, because nothing past the first days is safe without them."""
         needed = tuple(f"Progressive Castle Unlock T{tier}" for tier in range(1, last_tier + 1)) + technologies
+        if self.wall_lock:
+            needed += (WALLS,)
         return lambda state: state.has_all(needed, self.player)
 
     def boats(self, island: int) -> Rule:
@@ -95,9 +101,17 @@ class KTCRules:
             if threshold <= 200:
                 return self._all(self.keep, self.boats(3))
             return self._all(self.iron_keep, self.boats(4))
+        if family == "Towers":
+            # Four spots stand beside every campfire. The rest are spread out, and clearing portals frees more room.
+            if threshold <= 4:
+                return free
+            return self.access(next(island for island, total in ((2, 12), (3, 20), (4, 30), (5, 40), (6, 50))
+                                    if threshold <= total))
         if threshold <= 20:
             # Shield shops come with the town hall.
-            return self.town_hall if family == "Shields" else free
+            if family == "Shields":
+                return self.town_hall
+            return free if threshold <= 10 else self.walls
         if threshold <= 50:
             return self.town_hall
         # Counts this high take the people of more than one island.

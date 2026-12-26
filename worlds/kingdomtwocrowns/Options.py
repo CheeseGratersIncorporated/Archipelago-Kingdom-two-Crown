@@ -69,6 +69,11 @@ class TreeChecks(Toggle):
     display_name = "Tree Checks"
     default = 1
 
+class TowerChecks(Toggle):
+    """Enable milestone checks for archer towers standing, of any level. All islands count together."""
+    display_name = "Archer Tower Checks"
+    default = 1
+
 class ArtifactChecks(Toggle):
     """Enable checks for taking the four puzzle artifacts: Horn of Portals, Thor's Hammer, Hel's Trophy and Loki's
     Staff. Only Norse Lands has them, so the other campaigns never get these.
@@ -99,6 +104,14 @@ class MaxTreesMilestone(Range):
     range_end = 400
     default = 100
 
+class MaxTowersMilestone(Range):
+    """The largest number of archer towers a check can ask for. Checks above it are not created. Each island has four
+    spots beside the campfire and usually 8 to 17 in total. Norse Lands goes up to 50 and the others up to 40."""
+    display_name = "Maximum Archer Towers Milestone"
+    range_start = 2
+    range_end = 50
+    default = 20
+
 class LighthouseChecks(Toggle):
     """Enable the per-island first lighthouse tier checks."""
     display_name = "Lighthouse Checks"
@@ -109,6 +122,13 @@ class BoatLocks(Toggle):
     in order, so a boat for a later island only helps once you have the ones before it.
     If most other checks are off, you start with the Island 2 Boat, because island 1 would have too few checks."""
     display_name = "Boat Locks"
+    default = 0
+
+class WallLock(Toggle):
+    """No walls can be built until the "Basic Walls" item arrives. The free walls from castle upgrades are held back
+    too. Upgrading walls works as usual once you have the item.
+    If most other checks are off, you start with the item, because island 1 would have too few checks."""
+    display_name = "Wall Lock"
     default = 0
 
 class Goal(Choice):
@@ -179,12 +199,15 @@ class KingdomTwoCrownsOptions(PerGameCommonOptions):
     treasury_checks: TreasuryChecks
     shield_checks: ShieldChecks
     tree_checks: TreeChecks
+    tower_checks: TowerChecks
     artifact_checks: ArtifactChecks
     max_people_milestone: MaxPeopleMilestone
     max_treasury_milestone: MaxTreasuryMilestone
     max_trees_milestone: MaxTreesMilestone
+    max_towers_milestone: MaxTowersMilestone
     lighthouse_checks: LighthouseChecks
     boat_locks: BoatLocks
+    wall_lock: WallLock
     goal: Goal
     goal_island_count: GoalIslandCount
     goal_portal_count: GoalPortalCount

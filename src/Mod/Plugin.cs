@@ -52,7 +52,7 @@ public class Plugin : BasePlugin
     internal static readonly string[] MilestoneFamilies =
     {
         "Residents", "Archers", "Workers", "Basic Knights", "Iron Knights",
-        "Farmers", "Pikemen", "Catapults", "Treasury", "Shields"
+        "Farmers", "Pikemen", "Catapults", "Treasury", "Shields", "Towers"
     };
     internal static readonly int[][] MilestoneThresholds =
     {
@@ -70,7 +70,8 @@ public class Plugin : BasePlugin
             5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150,
             200, 250, 300, 400, 500, 650, 800, 1000
         },
-        new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 }
+        new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 },
+        new[] { 2, 4, 6, 8, 12, 16, 20, 25, 30, 40, 50 }
     };
     // The highest threshold in use per family; 0 means the family is off.
     internal static int[] MilestoneLimits = new int[MilestoneFamilies.Length];
@@ -135,7 +136,8 @@ public class Plugin : BasePlugin
         string[] optionKeys =
         {
             "population_checks", "archer_checks", "worker_checks", "basic_knight_checks", "iron_knight_checks",
-            "farmer_checks", "pikeman_checks", "catapult_checks", "treasury_checks", "shield_checks"
+            "farmer_checks", "pikeman_checks", "catapult_checks", "treasury_checks", "shield_checks",
+            "tower_checks"
         };
         for (int i = 0; i < optionKeys.Length; i++)
             MilestoneLimits[i] = ReadSlotInt(slotData, optionKeys[i], 0);
@@ -148,6 +150,7 @@ public class Plugin : BasePlugin
         LighthouseChecksEnabled = ReadSlotInt(slotData, "lighthouse_checks", 1) != 0;
         DeathLinkMode = ReadSlotInt(slotData, "deathlink_mode", 0);
         BoatLock.Enabled = ReadSlotInt(slotData, "boat_locks", 0) != 0;
+        WallLock.Enabled = ReadSlotInt(slotData, "wall_lock", 0) != 0;
         APCheckTracker.LoadProgress();
         APGoalTracker.Reset();
     }
@@ -550,9 +553,11 @@ public static class APCheckTracker
         GemRefund.Load(safeKey);
         TreeTracker.Load(safeKey);
         string[] values = savedCounts.Value.Split(',');
-        for (int i = 0; i < islandCounts.Length; i++)
-            if (i < values.Length && int.TryParse(values[i], out int value))
-                islandCounts[i / Plugin.MilestoneFamilies.Length, i % Plugin.MilestoneFamilies.Length] = Math.Max(0, value);
+        // Families are only ever added at the end, so counts saved by an older version have shorter rows.
+        int savedFamilies = Math.Min(values.Length / APCampaign.MaxIslands, Plugin.MilestoneFamilies.Length);
+        for (int i = 0; i < savedFamilies * APCampaign.MaxIslands; i++)
+            if (int.TryParse(values[i], out int value))
+                islandCounts[i / savedFamilies, i % savedFamilies] = Math.Max(0, value);
         foreach (string value in savedLocations.Value.Split(','))
             if (long.TryParse(value, out long locationId) && locationId >= 0)
                 KnownCheckedLocationIds.Add(locationId);
@@ -598,7 +603,8 @@ public static class APCheckTracker
             kingdom.Pikemen?.Count ?? 0,
             (kingdom.catapults?.left != null ? 1 : 0) + (kingdom.catapults?.right != null ? 1 : 0),
             GetStoredCoins(FindBanker(kingdom)),
-            APCampaign.IsNorseLands ? CountShields() : 0
+            APCampaign.IsNorseLands ? CountShields() : 0,
+            CountTowers(currentScene)
         };
         lastCountedIsland = island;
         bool changed = false;
@@ -632,6 +638,18 @@ public static class APCheckTracker
             foreach (var (item, location) in Artifacts)
                 if (save.GetRulerItemStatus(item).lockState == Player.LockState.Unlocked)
                     CompleteLocationIfNeeded(location);
+    }
+
+    private static int CountTowers(int scene)
+    {
+        int count = 0;
+        foreach (var obj in UnityEngine.Object.FindObjectsOfType(Il2CppType.Of<Tower>()))
+        {
+            var tower = Il2CppObjectPool.Get<Tower>(obj.Pointer);
+            // Level 0 is an empty spot. The tag leaves out other things built on the same component.
+            if (tower.level > 0 && tower.gameObject.scene.handle == scene && tower.CompareTag("Tower")) count++;
+        }
+        return count;
     }
 
     /// <summary>
@@ -882,6 +900,71 @@ public static class BoatLock
 
     private static void Tell(string message)
     {
+        Plugin.Log.LogInfo($"[AP] {message}");
+        PluginUI.Logger?.AddLog(message);
+    }
+}
+
+/// <summary>Keeps every wall spot, and the ruins of old walls, from being built on until Basic Walls arrives.</summary>
+public static class WallLock
+{
+    public static bool Enabled;
+    private static float nextMessage;
+    // The spots closed here, so that the game's own payment blocks are left alone.
+    private static readonly HashSet<IntPtr> Closed = new();
+
+    private static bool Active =>
+        Plugin.APconnected && Enabled && ChallengeData.Current == null && !APCampaign.IsWrongCampaignLoaded()
+        && !APItemRegistry.IsCollected(APIDRegistry.Get("Basic Walls"));
+
+    private static void Refresh(PayableUpgrade spot)
+    {
+        if (!Enabled && Closed.Count == 0) return;
+        if (!spot.CompareTag("WallFoundation") && !spot.CompareTag("WallWreck")) return;
+        if (Active)
+        {
+            spot.forceBlockPayment = true;
+            Closed.Add(spot.Pointer);
+        }
+        else if (Closed.Remove(spot.Pointer)) spot.forceBlockPayment = false;
+    }
+
+    [HarmonyPatch(typeof(PayableUpgrade), nameof(PayableUpgrade.CanSelect))]
+    public static class SelectPatch
+    {
+        static void Prefix(PayableUpgrade __instance, Player player)
+        {
+            Refresh(__instance);
+            // A closed spot shows no coins at all, so say why to a monarch standing at it.
+            if (player != null && Closed.Contains(__instance.Pointer) && Math.Abs(
+                    __instance.PlayerPayPoint() - player.transform.position.x) <= __instance.playerPayDistance)
+                Tell();
+        }
+    }
+
+    [HarmonyPatch(typeof(PayableUpgrade), nameof(PayableUpgrade.CanPay))]
+    public static class PayPatch
+    {
+        static void Prefix(PayableUpgrade __instance) => Refresh(__instance);
+    }
+
+    /// <summary>Castle upgrades raise the two innermost walls for free, even on empty spots.</summary>
+    [HarmonyPatch(typeof(Castle), nameof(Castle.UpgradeWallsOrWrecks))]
+    public static class FreeWallsPatch
+    {
+        static bool Prefix()
+        {
+            if (!Active) return true;
+            Tell();
+            return false;
+        }
+    }
+
+    private static void Tell()
+    {
+        if (Time.unscaledTime < nextMessage) return;
+        nextMessage = Time.unscaledTime + 120f;
+        const string message = "You need the Basic Walls item to build walls.";
         Plugin.Log.LogInfo($"[AP] {message}");
         PluginUI.Logger?.AddLog(message);
     }
@@ -1380,6 +1463,9 @@ public static class APIDsRegisterClass
                      "Farmers 2", "Farmers 4", "Farmers 6", "Farmers 8", "Farmers 12", "Farmers 16"
                  })
             laterIds[name] = 755370 + laterIds.Count;
+        int[] towers = Plugin.MilestoneThresholds[Array.IndexOf(Plugin.MilestoneFamilies, "Towers")];
+        for (int i = 0; i < towers.Length; i++)
+            laterIds[$"Towers {towers[i]}"] = 755389 + i;
         for (int family = 0; family < Plugin.MilestoneFamilies.Length; family++)
         {
             if (Plugin.MilestoneFamilies[family] == "Shields") milestoneId = 755340;
@@ -1487,6 +1573,9 @@ public static class APIDsRegisterClass
         for (int i = 0; i < boatIds.Length; i++)
             APIDRegistry.AddNew($"Island {i + 2} Boat", boatIds[i]);
 
+        // --- Wall lock ---
+        APIDRegistry.AddNew("Basic Walls", 755415);
+
         int[] hermitUseIds = { 755097, 755099, 755101, 755103, 755105, 755400, 755401 };
         int[] mountUseIds = { 755150, 755151, 755152, 755153, 755155, 755157, 755159, 755165, 755402, 755403, 755404, 755405, 755406, 755407, 755408, 755409 };
         int[] statusUseIds = { 755167, 755168, 755169, 755170 };
@@ -1499,6 +1588,7 @@ public static class APIDsRegisterClass
         APItemRegistry.RegisterItems(techUseIds);
         APItemRegistry.RegisterItems(castleUseIds);
         APItemRegistry.RegisterItems(boatIds);
+        APItemRegistry.RegisterItems(new[] { 755415 });
     }
 
     public static int GetID(string name) => APIDRegistry.Get(name);

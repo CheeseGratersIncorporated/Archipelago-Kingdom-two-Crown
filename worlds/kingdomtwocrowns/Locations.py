@@ -26,11 +26,14 @@ MILESTONES = {
     "Shields": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
     # Trees felled in total, over every island and reign.
     "Trees": [10, 25, 50, 75, 100, 150, 200, 250, 300, 400],
+    # Archer towers standing, over every island.
+    "Towers": [2, 4, 6, 8, 12, 16, 20, 25, 30, 40, 50],
 }
 LATER_MILESTONE_IDS = {
     "Catapults 8": 755370,
     **{f"Treasury {coins}": 755371 + i for i, coins in enumerate([200, 250, 300, 400, 500, 650, 800, 1000])},
     **{f"Farmers {farmers}": 755379 + i for i, farmers in enumerate([2, 4, 6, 8, 12, 16])},
+    **{f"Towers {towers}": 755389 + i for i, towers in enumerate(MILESTONES["Towers"])},
 }
 MILESTONE_OPTIONS = {
     "Residents": "population_checks",
@@ -44,6 +47,7 @@ MILESTONE_OPTIONS = {
     "Treasury": "treasury_checks",
     "Shields": "shield_checks",
     "Trees": "tree_checks",
+    "Towers": "tower_checks",
 }
 PEOPLE_FAMILIES = {"Residents", "Archers", "Workers", "Farmers", "Pikemen", "Shields"}
 KNIGHT_FAMILIES = {"Basic Knights", "Iron Knights"}
@@ -172,6 +176,8 @@ def enabled_milestones(campaign: Campaign, options) -> Dict[str, List[int]]:
             limit = options.max_treasury_milestone.value
         elif family == "Trees":
             limit = options.max_trees_milestone.value
+        elif family == "Towers":
+            limit = min(options.max_towers_milestone.value, campaign.tower_limit)
         elif family == "Catapults":
             limit = CATAPULTS_PER_ISLAND * campaign.islands
         elif family in KNIGHT_FAMILIES and not campaign.has_warrior_hermit:

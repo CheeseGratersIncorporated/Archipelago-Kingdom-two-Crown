@@ -30,6 +30,9 @@ class Campaign:
     missing_milestones: FrozenSet[str] = field(default_factory=frozenset)
     # The Warrior hermit's towers are the only way past seven squad leaders.
     has_warrior_hermit: bool = True
+    # The most archer towers a check may ask for. Islands are generated with four spots beside the campfire and
+    # roughly 4 to 18 more, so this stays under what the unluckiest set of islands has room for.
+    tower_limit: int = 40
     # Puzzle rewards the monarch can carry: check name -> island.
     artifacts: Dict[str, int] = field(default_factory=dict)
 
@@ -108,6 +111,7 @@ CAMPAIGNS: Dict[int, Campaign] = {
         portals=(1, 3, 5, 5, 7, 7),
         missing_milestones=frozenset({"Pikemen", "Catapults"}),
         has_warrior_hermit=False,
+        tower_limit=50,
         artifacts={"Horn of Portals": 1, "Thor's Hammer": 3, "Hel's Trophy": 4, "Loki's Staff": 6},
     ),
 }

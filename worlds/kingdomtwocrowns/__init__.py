@@ -6,7 +6,7 @@ from .Items import CASTLE_TIERS, KTCItem, item_table
 from .Locations import GOAL_LOCATION, MILESTONE_OPTIONS, enabled_milestones, location_table
 from .Options import Goal, KingdomTwoCrownsOptions
 from .Regions import create_regions
-from .Rules import IRON, STONE, KTCRules
+from .Rules import IRON, STONE, WALLS, KTCRules
 
 
 class KingdomTwoCrownsWeb(WebWorld):
@@ -22,7 +22,6 @@ class KingdomTwoCrownsWorld(World):
     options_dataclass = KingdomTwoCrownsOptions
     options: KingdomTwoCrownsOptions
 
-    MIN_STARTING_CHECKS = 6
     LIGHTHOUSE_GOALS = (Goal.option_build_all_lighthouses, Goal.option_build_lighthouses)
 
     def generate_early(self):
@@ -31,7 +30,8 @@ class KingdomTwoCrownsWorld(World):
 
         self.campaign = CAMPAIGNS[self.options.campaign.value]
         self.milestones = enabled_milestones(self.campaign, self.options)
-        self.rules = KTCRules(self.player, self.campaign, bool(self.options.boat_locks.value))
+        self.rules = KTCRules(self.player, self.campaign, bool(self.options.boat_locks.value),
+                              bool(self.options.wall_lock.value))
         self.location_rules = self.rules.locations(self.milestones, bool(self.options.lighthouse_checks.value),
                                                    bool(self.options.artifact_checks.value))
 
@@ -59,7 +59,7 @@ class KingdomTwoCrownsWorld(World):
         return done >= self.goal_islands
 
     def create_item(self, name: str) -> KTCItem:
-        if name.startswith("Progressive Castle") or name.endswith(" Boat") or name in (STONE, IRON, "Hermit Warrior Use",
+        if name.startswith("Progressive Castle") or name.endswith(" Boat") or name in (STONE, IRON, WALLS, "Hermit Warrior Use",
                                                                   "Day-Night Horse Use", "Gem Pack", "Victory"):
             classification = ItemClassification.progression
         elif name.endswith(" Use"):
@@ -75,13 +75,21 @@ class KingdomTwoCrownsWorld(World):
         names = [f"Progressive Castle Unlock T{tier}" for tier in range(1, CASTLE_TIERS + 1)]
         names += [STONE, IRON]
         names += [use_item_name(purchase) for purchases in self.campaign.gem_purchases for purchase in purchases]
+        locks = []
+        if self.options.wall_lock.value:
+            locks.append(WALLS)
         if self.options.boat_locks.value:
-            boats = [f"Island {island} Boat" for island in range(2, self.campaign.islands + 1)]
-            start = CollectionState(self.multiworld)
-            if sum(rule(start) for rule in self.location_rules.values()) < self.MIN_STARTING_CHECKS:
-                # Leaving island 1 takes three castle upgrades and a boat, which need somewhere to be.
-                self.multiworld.push_precollected(self.create_item(boats.pop(0)))
-            names += boats
+            locks += [f"Island {island} Boat" for island in range(2, self.campaign.islands + 1)]
+        # Leaving island 1 takes three castle upgrades and these, which all need somewhere to be. With few checks
+        # open at the start, the player gets them right away.
+        start = CollectionState(self.multiworld)
+        early = [name for name in (WALLS, "Island 2 Boat") if name in locks]
+        while early and sum(rule(start) for rule in self.location_rules.values()) < 4 + 2 * len(early):
+            item = self.create_item(early.pop(0))
+            locks.remove(item.name)
+            self.multiworld.push_precollected(item)
+            start.collect(item, True)
+        names += locks
         names += ["Gem Pack"] * (GUARANTEED_GEM_PACKS + self.options.extra_gem_pack_count.value)
 
         spots = len(self.location_rules) - len(names)
@@ -104,6 +112,7 @@ class KingdomTwoCrownsWorld(World):
             "goal_portal_count": self.goal_portals,
             "deathlink_mode": self.options.deathlink_mode.value,
             "boat_locks": self.options.boat_locks.value,
+            "wall_lock": self.options.wall_lock.value,
             "lighthouse_checks": self.options.lighthouse_checks.value,
         }
         # The highest threshold in use per milestone family; 0 means the family is off.
