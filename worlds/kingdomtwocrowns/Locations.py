@@ -18,7 +18,7 @@ MILESTONES = {
     "Workers": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
     "Basic Knights": [1, 2, 4, 8, 12, 20],
     "Iron Knights": [1, 2, 4, 8, 12, 20],
-    "Farmers": [5, 10, 15, 20, 30, 40, 50, 65, 75],
+    "Farmers": [2, 4, 6, 8, 12, 16, 20, 30, 40, 50, 65, 75],
     "Pikemen": [5, 10, 15, 20, 30, 40, 50, 65, 75],
     "Catapults": [1, 2, 4, 6, 8, 10],
     "Treasury": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150,
@@ -30,6 +30,7 @@ MILESTONES = {
 LATER_MILESTONE_IDS = {
     "Catapults 8": 755370,
     **{f"Treasury {coins}": 755371 + i for i, coins in enumerate([200, 250, 300, 400, 500, 650, 800, 1000])},
+    **{f"Farmers {farmers}": 755379 + i for i, farmers in enumerate([2, 4, 6, 8, 12, 16])},
 }
 MILESTONE_OPTIONS = {
     "Residents": "population_checks",
@@ -137,6 +138,8 @@ for _family, _thresholds in MILESTONES.items():
     if _family == "Shields":
         assert _next_id == 755270
         _next_id = 755339
+    elif _family == "Farmers":
+        _next_id += 3  # Used by the former Farmers 5, 10 and 15.
     elif _family == "Trees":
         assert _next_id == 755353
         _next_id = 755359

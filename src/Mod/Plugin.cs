@@ -61,7 +61,8 @@ public class Plugin : BasePlugin
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 },
         new[] { 1, 2, 4, 8, 12, 20 },
         new[] { 1, 2, 4, 8, 12, 20 },
-        new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
+        // 5, 10 and 15 are only in seeds made before the smaller steps replaced them.
+        new[] { 2, 4, 5, 6, 8, 10, 12, 15, 16, 20, 30, 40, 50, 65, 75 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 1, 2, 4, 6, 8, 10 },
         new[]
@@ -658,7 +659,7 @@ public static class APCheckTracker
     {
         ImportServerCheckedLocations();
         // The slot only has the checks that exist in its campaign and options.
-        if (Plugin.AP?.Session?.Locations?.AllLocations.Contains(locationId) != true) return false;
+        if (!IsLocationInSeed(locationId)) return false;
         if (locationId < 0 || KnownCheckedLocationIds.Contains(locationId)) return false;
         return LocationsBeingSent.Add(locationId);
     }
@@ -668,6 +669,9 @@ public static class APCheckTracker
         LocationsBeingSent.Remove(locationId);
         if (KnownCheckedLocationIds.Add(locationId)) SaveCheckedLocations();
     }
+
+    public static bool IsLocationInSeed(long locationId) =>
+        Plugin.AP?.Session?.Locations?.AllLocations.Contains(locationId) == true;
 
     public static void CancelLocationCheckSend(long locationId) => LocationsBeingSent.Remove(locationId);
 
@@ -1282,17 +1286,22 @@ public static class APIDsRegisterClass
 
         // --- Multi-island milestone checks (IDs 755180-755270) ---
         int milestoneId = 755180;
-        int treasuryId = 755371;
+        // Added after the other IDs were already in use.
+        var laterIds = new Dictionary<string, int> { ["Catapults 8"] = 755370 };
+        foreach (string name in new[]
+                 {
+                     "Treasury 200", "Treasury 250", "Treasury 300", "Treasury 400",
+                     "Treasury 500", "Treasury 650", "Treasury 800", "Treasury 1000",
+                     "Farmers 2", "Farmers 4", "Farmers 6", "Farmers 8", "Farmers 12", "Farmers 16"
+                 })
+            laterIds[name] = 755370 + laterIds.Count;
         for (int family = 0; family < Plugin.MilestoneFamilies.Length; family++)
         {
             if (Plugin.MilestoneFamilies[family] == "Shields") milestoneId = 755340;
             foreach (int threshold in Plugin.MilestoneThresholds[family])
             {
                 string name = $"{Plugin.MilestoneFamilies[family]} {threshold}";
-                // Added after the other IDs were already in use.
-                APIDRegistry.AddNew(name, name == "Catapults 8" ? 755370
-                    : Plugin.MilestoneFamilies[family] == "Treasury" && threshold > 150 ? treasuryId++
-                    : milestoneId++);
+                APIDRegistry.AddNew(name, laterIds.TryGetValue(name, out int laterId) ? laterId : milestoneId++);
             }
         }
 
@@ -1530,6 +1539,7 @@ public static class PluginUI
     {
         if (limit == 0 && count == 0) return;
         int next = thresholds.FirstOrDefault(threshold => threshold <= limit
+            && APCheckTracker.IsLocationInSeed(APIDRegistry.Get($"{family} {threshold}"))
             && !APCheckTracker.IsLocationRecorded(APIDRegistry.Get($"{family} {threshold}")));
         lines.Add(next > 0 ? $"{family}: {count} (next {next})" : $"{family}: {count}");
     }
