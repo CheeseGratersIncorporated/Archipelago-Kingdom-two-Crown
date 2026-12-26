@@ -78,10 +78,11 @@ class MaxPeopleMilestone(Range):
     default = 50
 
 class MaxTreasuryMilestone(Range):
-    """The largest number of banked coins a castle treasury check can ask for. Checks above it are not created."""
+    """The largest number of banked coins a castle treasury check can ask for. Checks above it are not created.
+    Each island has its own bank, and interest adds at most 8 coins a day, so checks far above 150 take a long time."""
     display_name = "Maximum Castle Treasury Milestone"
     range_start = 5
-    range_end = 150
+    range_end = 1000
     default = 150
 
 class MaxTreesMilestone(Range):

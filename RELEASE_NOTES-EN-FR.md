@@ -12,7 +12,7 @@ Generate a new game. Plugin and APWorld must both be 0.4.0.
 - Liberating any island now requires the iron keep. Portals and lighthouses require the castle keep.
 - Knight checks above 7 require the Warrior hermit.
 - Gem purchases are only in logic once received Gem Packs cover any buying order. Gem Packs always give 3 gems.
-- New limits for people and treasury milestones.
+- New limits for people and treasury milestones. Treasury checks can now go up to 1000 banked coins (`max_treasury_milestone`, default 150).
 - New Norse Lands checks for the number of people carrying shields (`shield_checks`).
 - Built for game version 2.5.4, which needs a newer BepInEx. See the README.
 - Chest checks are sent in solo games. In 0.3.7 they used a call the game only makes for online co-op guests.
@@ -61,7 +61,7 @@ Il faut générer une nouvelle partie. Le plugin et l’APWorld doivent tous deu
 - Les checks de catapultes additionnent toutes les îles, donc 4, 6 et 10 sont maintenant possibles. Nouveau check : 8 catapultes.
 - Libérer une île exige le donjon de fer. Les portails et les phares exigent le donjon.
 - Les Gem Packs donnent toujours 3 gemmes, et la logique en tient compte pour les achats en gemmes.
-- Nouvelles limites pour les paliers d’habitants et de trésorerie.
+- Nouvelles limites pour les paliers d’habitants et de trésorerie. Les checks de trésorerie peuvent maintenant aller jusqu’à 1000 pièces en banque (`max_treasury_milestone`, 150 par défaut).
 - Les gemmes transportées au moment de perdre la couronne sont rendues au règne suivant, y compris celles que les Greed étaient en train d’emporter.
 - Changer d’île ne compte plus comme une destruction de portail. Le check est envoyé quand le jeu enregistre lui-même la destruction.
 - Les pièces et les gemmes ne sont plus redonnées après une reconnexion.

@@ -51,7 +51,7 @@ Use [BepInEx 6.0.0-be.793 KTC Fix](https://github.com/abevol/KTC-ModDevLibs/rele
 
 Set `campaign` in the YAML to the campaign you will play: `europe`, `shogun`, `dead_lands` or `norse_lands`. Only checks and items that exist in it are used, so start that same campaign in-game. The mod warns you if you load a different one.
 
-- `max_people_milestone` (default 50) is the largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for. `max_treasury_milestone` does the same for banked coins.
+- `max_people_milestone` (default 50) is the largest number of residents, archers, workers, farmers, pikemen or shield carriers a check can ask for. `max_treasury_milestone` (default 150, up to 1000) does the same for coins banked on one island. Interest adds at most 8 coins a day, so high values take a long time.
 - Every game contains 3 Gem Packs of 3 gems. They cover the island gems running short, whatever order you buy things in. `extra_gem_pack_count` (default 2) adds spares.
 - When you lose the crown while connected, the mod returns the gems you were carrying, had dropped, or had stolen on that island at the start of the next reign.
 - `shield_checks` (Norse Lands only) adds checks for the number of builders and archers carrying shields at once.

@@ -71,7 +71,9 @@ class KTCRules:
         if family == "Pikemen":
             return self.stone_fort
         if family == "Treasury":
-            return self.town_hall if threshold < 80 else self.keep
+            if threshold < 80:
+                return self.town_hall
+            return self.keep if threshold <= 150 else self.iron_keep
         if family == "Farmers":
             return self.town_hall if threshold < 50 else self.stone_fort
         if family == "Trees":

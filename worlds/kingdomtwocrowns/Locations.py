@@ -10,7 +10,7 @@ class KTCLocation(Location):
 
 
 # IDs 755180-755270 are reserved for the first nine milestone families, 755340-755353 for Shields and
-# 755360-755369 for Trees. "Catapults 8" was added later as 755370. Keep this order synchronized with
+# 755360-755369 for Trees. LATER_MILESTONE_IDS were added after those. Keep this order synchronized with
 # Plugin.MilestoneFamilies and TreeTracker in the mod. IDs are assigned by position.
 MILESTONES = {
     "Residents": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
@@ -21,10 +21,15 @@ MILESTONES = {
     "Farmers": [5, 10, 15, 20, 30, 40, 50, 65, 75],
     "Pikemen": [5, 10, 15, 20, 30, 40, 50, 65, 75],
     "Catapults": [1, 2, 4, 6, 8, 10],
-    "Treasury": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
+    "Treasury": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150,
+                 200, 250, 300, 400, 500, 650, 800, 1000],
     "Shields": [5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150],
     # Trees felled in total, over every island and reign.
     "Trees": [10, 25, 50, 75, 100, 150, 200, 250, 300, 400],
+}
+LATER_MILESTONE_IDS = {
+    "Catapults 8": 755370,
+    **{f"Treasury {coins}": 755371 + i for i, coins in enumerate([200, 250, 300, 400, 500, 650, 800, 1000])},
 }
 MILESTONE_OPTIONS = {
     "Residents": "population_checks",
@@ -136,11 +141,12 @@ for _family, _thresholds in MILESTONES.items():
         assert _next_id == 755353
         _next_id = 755359
     for _threshold in _thresholds:
-        if (_family, _threshold) == ("Catapults", 8):
-            location_table["Catapults 8"] = 755370
+        _name = f"{_family} {_threshold}"
+        if _name in LATER_MILESTONE_IDS:
+            location_table[_name] = LATER_MILESTONE_IDS[_name]
             continue
         _next_id += 1
-        location_table[f"{_family} {_threshold}"] = _next_id
+        location_table[_name] = _next_id
 assert _next_id == 755369
 
 

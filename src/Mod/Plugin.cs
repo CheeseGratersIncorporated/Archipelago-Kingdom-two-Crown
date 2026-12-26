@@ -64,7 +64,11 @@ public class Plugin : BasePlugin
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 75 },
         new[] { 1, 2, 4, 6, 8, 10 },
-        new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 },
+        new[]
+        {
+            5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150,
+            200, 250, 300, 400, 500, 650, 800, 1000
+        },
         new[] { 5, 10, 15, 20, 30, 40, 50, 65, 80, 95, 100, 115, 135, 150 }
     };
     // The highest threshold in use per family; 0 means the family is off.
@@ -1278,6 +1282,7 @@ public static class APIDsRegisterClass
 
         // --- Multi-island milestone checks (IDs 755180-755270) ---
         int milestoneId = 755180;
+        int treasuryId = 755371;
         for (int family = 0; family < Plugin.MilestoneFamilies.Length; family++)
         {
             if (Plugin.MilestoneFamilies[family] == "Shields") milestoneId = 755340;
@@ -1285,7 +1290,9 @@ public static class APIDsRegisterClass
             {
                 string name = $"{Plugin.MilestoneFamilies[family]} {threshold}";
                 // Added after the other IDs were already in use.
-                APIDRegistry.AddNew(name, name == "Catapults 8" ? 755370 : milestoneId++);
+                APIDRegistry.AddNew(name, name == "Catapults 8" ? 755370
+                    : Plugin.MilestoneFamilies[family] == "Treasury" && threshold > 150 ? treasuryId++
+                    : milestoneId++);
             }
         }
 
